@@ -41,7 +41,7 @@ Asta Bot يعمل بمعمارية **Supervisor + Workers**:
 - **لوحة تحكم مركزية واحدة** (`dashboard/server.js`) تخدم الجميع، وتتحدث مع الـ Supervisor عبر قناة تحكم محلية.
 - **كل مستخدم = حساب بوت واحد**، بياناته وجلساته معزولة عن باقي الحسابات.
 
-دليل المستخدم النهائي وقائمة الأوامر الكاملة موجودان في [`dashboard/public/README.md`](dashboard/public/README.md)، وهو الملف الذي تعرضه صفحة الدخول.
+دليل المستخدم النهائي وقائمة الأوامر الكاملة موجودان في `dashboard/public/README.md`، وهو الملف الذي تعرضه صفحة الدخول.
 
 ---
 
@@ -226,7 +226,7 @@ Asta Bot يعمل بمعمارية **Supervisor + Workers**:
 4. خصّص بوتك من **هوية البوت**.
 5. أضف البوت إلى مجموعة واكتب فيها `.on` لتفعيله (مرة واحدة لكل مجموعة).
 
-قائمة الأوامر والرتب وشرح كل فئة في [`dashboard/public/README.md`](dashboard/public/README.md).
+قائمة الأوامر والرتب وشرح كل فئة في `dashboard/public/README.md`.
 
 > ⚠️ البوتات تعمل عبر واتساب ويب (طريقة غير رسمية)، وقد يقيّد واتساب الأرقام التي تُستخدم بشكل مزعج. يُفضّل التجربة على رقم ثانٍ.
 
@@ -255,7 +255,7 @@ Asta Bot يعمل بمعمارية **Supervisor + Workers**:
 npm install
 ```
 
-أنشئ ملف `.env` في جذر المشروع (القائمة الكاملة في [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md)). الحد الأدنى لتشغيل اللوحة:
+أنشئ ملف `.env` في جذر المشروع (القائمة الكاملة في `docs/ENVIRONMENT.md`). الحد الأدنى لتشغيل اللوحة:
 
 ```bash
 DASHBOARD_ENABLED=true
@@ -291,7 +291,7 @@ npm start
 
 ## متغيرات البيئة
 
-أهم متغيرات اللوحة (الباقي في [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md)):
+أهم متغيرات اللوحة (الباقي في `docs/ENVIRONMENT.md`):
 
 | المتغير | الغرض |
 |---|---|
@@ -366,7 +366,7 @@ npm run test:shell        # شل لوحة الإدارة
 - عزل بيانات الحسابات وفصل صلاحيات المستخدم عن الإدارة في الـ Backend.
 - سجل تدقيق للإجراءات الحساسة، وتسجيل محاولات الوصول لحساب غير مملوك.
 - لا تُرفع ملفات `.env` أو الجلسات أو `accounts/` أو `database/`.
-- تفاصيل أكثر في [`SECURITY.md`](SECURITY.md) و[`docs/INSTALL_SECURITY.md`](docs/INSTALL_SECURITY.md).
+- تفاصيل أكثر في [`SECURITY.md`](SECURITY.md) و`docs/INSTALL_SECURITY.md`.
 
 ---
 
