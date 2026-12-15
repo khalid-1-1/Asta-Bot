@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Dashboard - Audit Log</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script>
+window.AstaI18n.extend("ar", { audSearch: "بحث", audAction: "العملية", audResult: "النتيجة", audAdmin: "المنفّذ", audFrom: "من", audTo: "إلى", audApply: "تطبيق", audClear: "مسح", audCsv: "تصدير CSV", audJson: "تصدير JSON", audAny: "الكل" });
+window.AstaI18n.extend("en", { audSearch: "Search", audAction: "Action", audResult: "Result", audAdmin: "Actor", audFrom: "From", audTo: "To", audApply: "Apply", audClear: "Clear", audCsv: "Export CSV", audJson: "Export JSON", audAny: "Any" });
+</script>
+<script>
+let nextOffset = null;
+
+function filterQuery() {
+    const p = new URLSearchParams();
+    for (const [k, id] of [["q", "fQ"], ["action", "fAction"], ["result", "fResult"], ["admin", "fAdmin"], ["from", "fFrom"], ["to", "fTo"]]) {
+        const el = document.getElementById(id);
+        const v = el ? el.value.trim() : "";
+        if (v) p.set(k, k === "to" ? `${v}T23:59:59.999Z` : v);
+    }
+    return p;
+}
+
+async function loadPage(before) {
+    const p = filterQuery();
+    if (before) p.set("before", before);
+    const url = "/api/audit" + (p.toString() ? `?${p}` : "");
+    const { entries, nextOffset: next } = await api(url);
+    nextOffset = next;
+    const body = document.getElementById("auditBody");
+    const rows = entries.map(e => `
+      <tr>
+        <td>${fmtWhen(e.timestamp)}</td>
+        <td title="${escapeHtml(e.action)}">${escapeHtml(auditActionLabel(e.action))}</td>
+        <td><span class="badge ${e.result === "success" ? "success" : e.result === "failed" ? "danger" : "warning"}">${escapeHtml(auditResultLabel(e.result))}</span></td>
+        <td>${escapeHtml(e.admin || "-")}</td>
+        <td>${escapeHtml(e.target || "-")}</td>
+      </tr>`).join("");
+    if (before) {
+        body.insertAdjacentHTML("beforeend", rows);
+    } else {
+        body.innerHTML = rows || `<tr><td colspan="5" class="muted">${escapeHtml(t("noAuditEvents"))}</td></tr>`;
+    }
+    document.getElementById("loadMoreBtn").style.display = next ? "inline-block" : "none";
+}
+
+async function render() {
+    const content = document.getElementById("content");
+    content.innerHTML = loadingState(t("loadingAuditLog"));
+
+    try {
+        await api("/api/audit");
+    } catch (e) {
+        content.innerHTML = e.offline ? offlineState() : errorState(e.message);
+        return;
+    }
+
+    content.innerHTML = `
+      <p class="subtitle">${escapeHtml(t("auditSubtitle"))}</p>
+      <div class="toolbar" style="flex-wrap:wrap;gap:8px">
+        <input type="text" id="fQ" placeholder="${escapeHtml(t("audSearch"))}" style="flex:1;min-width:160px">
+        <input type="text" id="fAction" placeholder="${escapeHtml(t("audAction"))}" style="width:140px" dir="ltr">
+        <select id="fResult"><option value="">${escapeHtml(t("audResult"))}: ${escapeHtml(t("audAny"))}</option><option value="success">success</option><option value="failed">failed</option><option value="forbidden">forbidden</option><option value="denied">denied</option></select>
+        <input type="text" id="fAdmin" placeholder="${escapeHtml(t("audAdmin"))}" style="width:130px" dir="ltr">
+        <label class="muted">${escapeHtml(t("audFrom"))} <input type="date" id="fFrom"></label>
+        <label class="muted">${escapeHtml(t("audTo"))} <input type="date" id="fTo"></label>
+        <button class="primary" id="fApply" type="button">${escapeHtml(t("audApply"))}</button>
+        <button class="secondary" id="fClear" type="button">${escapeHtml(t("audClear"))}</button>
+        <button class="secondary" id="fCsv" type="button">${escapeHtml(t("audCsv"))}</button>
+        <button class="secondary" id="fJson" type="button">${escapeHtml(t("audJson"))}</button>
+      </div>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>${escapeHtml(t("tableTime"))}</th><th>${escapeHtml(t("tableAction"))}</th><th>${escapeHtml(t("tableResult"))}</th><th>${escapeHtml(t("tableAdmin"))}</th><th>${escapeHtml(t("tableTarget"))}</th></tr></thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+      </div>
+      <div class="toolbar">
+        <button class="secondary" id="loadMoreBtn" style="display:none">${escapeHtml(t("btnLoadOlder"))}</button>
+      </div>`;
+    document.getElementById("loadMoreBtn").addEventListener("click", () => loadPage(nextOffset));
+    document.getElementById("fApply").addEventListener("click", () => loadPage());
+    document.getElementById("fClear").addEventListener("click", () => { document.querySelectorAll("#content input, #content select").forEach((el) => { el.value = ""; }); loadPage(); });
+    const exportWith = (fmt) => { const p = filterQuery(); p.set("format", fmt); window.location.href = `/api/audit/export?${p}`; };
+    document.getElementById("fCsv").addEventListener("click", () => exportWith("csv"));
+    document.getElementById("fJson").addEventListener("click", () => exportWith("json"));
+    await loadPage();
+}
+
+(async () => {
+    await requireAuth();
+    renderShell("/audit", t("auditLog"));
+    await render();
+})();
+</script>
+</body>
+</html>

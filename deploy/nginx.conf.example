@@ -1,0 +1,51 @@
+# deploy/nginx.conf.example
+# -----------------------------------------------------------------------
+# Stage 7-8 FINAL - Nginx reverse proxy alternative to Caddyfile.example.
+# Assumes certs are already issued (e.g. via certbot). Replace the
+# domain and cert paths below.
+#
+#   sudo cp deploy/nginx.conf.example /etc/nginx/sites-available/asta-bot
+#   sudo ln -s /etc/nginx/sites-available/asta-bot /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#
+# Stage 7-8.1 architecture:  HTTPS -> Nginx -> ONE Central Dashboard -> Supervisor -> Workers.
+# One upstream only: Workers have no HTTP port, and accounts are chosen inside
+# the Dashboard (?account=<id>), so this file never needs a per-account port.
+
+server {
+    listen 80;
+    server_name your-domain.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name your-domain.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/your-domain.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/your-domain.example.com/privkey.pem;
+
+    # Dashboard listens on 127.0.0.1 only (see .env DASHBOARD_HOST) -
+    # never expose that port directly on a public interface.
+    location / {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Dashboard uses cookie sessions - keep them tied to one upstream.
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+    }
+
+    # Never expose internal error detail through the proxy layer.
+    proxy_intercept_errors on;
+    error_page 500 502 503 504 /50x.html;
+    location = /50x.html {
+        return 500 "Something went wrong.";
+    }
+
+    access_log /var/log/nginx/asta-bot-access.log;
+    error_log  /var/log/nginx/asta-bot-error.log;
+}

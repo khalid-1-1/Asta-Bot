@@ -1,0 +1,32 @@
+# deploy/logrotate.asta-bot
+# -----------------------------------------------------------------------
+# Stage 7-8 FINAL §17 (Logging) - the project's own loggers
+# (core/terminalLogger.js, dashboard's audit/recovery logs, and each
+# account's accounts/<id>/logs/) write plain files and do not rotate
+# themselves. Rather than add rotation logic inside the already-tested
+# logger code (risking Stage 5/6.1's console/logger fixes), this uses
+# the OS's own logrotate, which is the standard, zero-app-risk way to
+# do this on a VPS.
+#
+# Install:
+#   sudo cp deploy/logrotate.asta-bot /etc/logrotate.d/asta-bot
+#   # edit the path below to your actual install directory
+#
+# Test without waiting for the daily cron:
+#   sudo logrotate -f /etc/logrotate.d/asta-bot
+
+/opt/asta-bot/logs/*.log
+/opt/asta-bot/accounts/*/logs/*.log
+/opt/asta-bot/dashboard/data/audit.log
+/opt/asta-bot/dashboard/data/recovery.log
+{
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    maxsize 50M
+    su asta asta
+}

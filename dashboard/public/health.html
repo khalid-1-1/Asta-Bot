@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Bot</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script>
+let firstLoad = true;
+
+const STATE_LABEL = () => ({ ok: t("hcOk"), warn: t("hcWarn"), bad: t("hcBad"), unknown: t("hcUnknown") });
+const STATE_TONE = { ok: "success", warn: "warning", bad: "danger", unknown: "" };
+
+function buildChecks(d) {
+    const checks = [];
+    const h = d.health;
+    checks.push({
+        key: "hcCheckConnection", weight: 30,
+        state: !h ? "unknown" : h.connectionStatus === "connected" ? "ok" : "bad",
+        detail: h ? (h.connectionStatus === "connected" ? t("connected") : t("disconnected")) : null,
+    });
+    const wd = h ? h.watchdogState : null;
+    checks.push({
+        key: "hcCheckWatchdog", weight: 20,
+        state: !wd || wd === "disabled" ? "unknown" : wd === "HEALTHY" ? "ok" : wd === "DEGRADED" ? "warn" : "bad",
+        detail: wd && wd !== "disabled" ? wd : null,
+    });
+    if (d.plugins) {
+        const total = d.plugins.length || 1;
+        const faulty = d.plugins.filter((p) => p.status === "invalid" || p.errorCount > 0).length;
+        checks.push({
+            key: "hcCheckPlugins", weight: 15,
+            state: faulty === 0 ? "ok" : faulty / total > 0.2 ? "bad" : "warn",
+            detail: `${fmtNum(faulty)} / ${fmtNum(d.plugins.length)}`,
+        });
+    } else {
+        checks.push({ key: "hcCheckPlugins", weight: 15, state: "unknown", detail: null });
+    }
+    if (d.status) {
+        const mb = d.status.memoryUsageBytes / 1024 / 1024;
+        checks.push({ key: "hcCheckMemory", weight: 15, state: mb > 1024 ? "bad" : mb > 512 ? "warn" : "ok", detail: fmtBytes(d.status.memoryUsageBytes) });
+    } else {
+        checks.push({ key: "hcCheckMemory", weight: 15, state: "unknown", detail: null });
+    }
+    if (d.adv && d.adv.weekly) {
+        const { commands, errors } = d.adv.weekly;
+        if (!commands && !errors) checks.push({ key: "hcCheckErrors", weight: 10, state: "ok", detail: "0%" });
+        else if (!commands) checks.push({ key: "hcCheckErrors", weight: 10, state: "bad", detail: fmtNum(errors) });
+        else {
+            const rate = (errors / commands) * 100;
+            checks.push({ key: "hcCheckErrors", weight: 10, state: rate < 5 ? "ok" : rate < 15 ? "warn" : "bad", detail: rate.toFixed(1) + "%" });
+        }
+    } else {
+        checks.push({ key: "hcCheckErrors", weight: 10, state: "unknown", detail: null });
+    }
+    if (d.accounts && d.accounts.length) {
+        const up = d.accounts.filter((a) => a.summary && a.summary.connectionStatus === "connected").length;
+        checks.push({
+            key: "hcCheckAccounts", weight: 10,
+            state: up === d.accounts.length ? "ok" : up === 0 ? "bad" : "warn",
+            detail: `${fmtNum(up)} ${t("ovOf")} ${fmtNum(d.accounts.length)}`,
+        });
+    } else {
+        checks.push({ key: "hcCheckAccounts", weight: 10, state: "unknown", detail: null });
+    }
+    return checks;
+}
+
+function computeScore(checks) {
+    const known = checks.filter((c) => c.state !== "unknown");
+    if (!known.length) return null;
+    const total = known.reduce((s, c) => s + c.weight, 0);
+    const got = known.reduce((s, c) => s + c.weight * (c.state === "ok" ? 1 : c.state === "warn" ? 0.5 : 0), 0);
+    return Math.round((got / total) * 100);
+}
+
+function buildInsights(d) {
+    const out = [];
+    const adv = d.adv;
+    if (adv && adv.weekly && adv.weekly.commands > 0) {
+        const rate = (adv.weekly.errors / adv.weekly.commands) * 100;
+        if (rate >= 5) out.push({ tone: rate >= 15 ? "danger" : "warning", text: `${t("hcInsightErrorRate")}: ${rate.toFixed(1)}%` });
+    }
+    if (adv && adv.errorsByPlugin && adv.errorsByPlugin.length) {
+        const top = adv.errorsByPlugin[0];
+        out.push({ tone: "warning", text: `${t("hcInsightTopPlugin")}: ${top.plugin} (${fmtNum(top.count)})` });
+    }
+    if (adv && Array.isArray(adv.messagesByHour) && adv.messagesByHour.some((v) => v > 0)) {
+        let peak = 0;
+        adv.messagesByHour.forEach((v, i) => { if (v > adv.messagesByHour[peak]) peak = i; });
+        out.push({ tone: "info", text: `${t("hcInsightPeakHour")}: ${String(peak).padStart(2, "0")}:00 (${fmtNum(adv.messagesByHour[peak])})` });
+    }
+    if (d.status) {
+        const mb = d.status.memoryUsageBytes / 1024 / 1024;
+        if (mb > 512) out.push({ tone: mb > 1024 ? "danger" : "warning", text: `${t("hcInsightMemory")}: ${fmtBytes(d.status.memoryUsageBytes)}` });
+    }
+    if (d.health && d.health.reconnectsLastHour >= 3) out.push({ tone: "warning", text: `${t("hcInsightReconnects")}: ${fmtNum(d.health.reconnectsLastHour)}` });
+    if (d.plugins) {
+        const disabled = d.plugins.filter((p) => p.disabled).length;
+        if (disabled) out.push({ tone: "info", text: `${t("hcInsightDisabled")}: ${fmtNum(disabled)}` });
+    }
+    if (d.accounts) {
+        const down = d.accounts.filter((a) => !a.summary || a.summary.connectionStatus !== "connected").length;
+        if (down) out.push({ tone: "warning", text: `${t("hcInsightAccountsDown")}: ${fmtNum(down)}` });
+    }
+    return out;
+}
+
+function scoreTone(score) {
+    return score == null ? "" : score >= 85 ? "success" : score >= 60 ? "warning" : "danger";
+}
+
+async function render() {
+    const content = document.getElementById("content");
+    if (firstLoad) content.innerHTML = `<div class="grid">${Array.from({ length: 4 }).map(() => `<div class="skeleton skeleton-card"></div>`).join("")}</div>${skeletonRows(5)}`;
+
+    let res;
+    try {
+        res = await Promise.all([
+            api("/api/status").catch((e) => { if (e.offline) throw e; return null; }),
+            api("/api/health").catch(() => null),
+            api("/api/stats/advanced").catch(() => null),
+            api("/api/plugins").catch(() => null),
+            api("/api/accounts").catch(() => null),
+            api("/api/recovery").catch(() => null),
+        ]);
+    } catch (e) {
+        if (firstLoad) content.innerHTML = e.offline ? offlineState() : errorState(e.message);
+        return;
+    } finally {
+        firstLoad = false;
+    }
+    const d = {
+        status: res[0] ? res[0].status : null,
+        health: res[1] ? res[1].health : null,
+        adv: res[2] ? res[2].stats : null,
+        plugins: res[3] ? res[3].plugins : null,
+        accounts: res[4] ? res[4].accounts : null,
+        recovery: res[5] ? res[5].entries || [] : null,
+    };
+
+    const checks = buildChecks(d);
+    const score = computeScore(checks);
+    const insights = buildInsights(d);
+    const labels = STATE_LABEL();
+    const h = d.health;
+
+    const checksHtml = checks.map((c) => `<div class="panel-row">
+        <div class="grow">${escapeHtml(t(c.key))}${c.detail ? `<div class="sub">${escapeHtml(c.detail)}</div>` : ""}</div>
+        <span class="pill ${STATE_TONE[c.state]}"><span class="pdot"></span>${escapeHtml(labels[c.state])}</span>
+    </div>`).join("");
+
+    const insightsHtml = insights.length
+        ? insights.map((i) => `<div class="panel-row"><span class="pill ${i.tone}"><span class="pdot"></span></span><div class="grow">${escapeHtml(i.text)}</div></div>`).join("")
+        : `<div class="muted">${escapeHtml(t("hcNoInsights"))}</div>`;
+
+    let pluginRows = null;
+    if (d.plugins) {
+        const faulty = d.plugins.filter((p) => p.errorCount > 0 || p.status === "invalid").sort((a, b) => (b.errorCount || 0) - (a.errorCount || 0)).slice(0, 12);
+        pluginRows = faulty.length
+            ? `<div class="table-wrap"><table><thead><tr><th>${escapeHtml(t("hcColPlugin"))}</th><th>${escapeHtml(t("hcColErrors"))}</th><th>${escapeHtml(t("hcColState"))}</th></tr></thead><tbody>${faulty.map((p) => `<tr>
+                <td>${escapeHtml(p.command)}</td>
+                <td>${fmtNum(p.errorCount)}</td>
+                <td><span class="pill ${p.status === "invalid" ? "danger" : p.disabled ? "" : "warning"}">${escapeHtml(p.status === "invalid" ? t("ovPluginsInvalid") : p.disabled ? t("ovPluginsDisabled") : t("ovPluginsActive"))}</span></td>
+            </tr>`).join("")}</tbody></table></div>`
+            : `<div class="muted">${escapeHtml(t("hcNoPluginIssues"))}</div>`;
+    }
+
+    const kv = h ? `<dl class="kv">
+        <dt>${escapeHtml(t("hcLastConnection"))}</dt><dd>${h.lastSuccessfulConnection ? fmtWhen(h.lastSuccessfulConnection) : notAvailable()}</dd>
+        <dt>${escapeHtml(t("hcReconnects"))}</dt><dd>${fmtNum(h.reconnectCount)}</dd>
+        <dt>${escapeHtml(t("hcLastReconnect"))}</dt><dd>${h.lastReconnectTime ? fmtWhen(h.lastReconnectTime) : notAvailable()}</dd>
+        <dt>${escapeHtml(t("hcPluginSystem"))}</dt><dd>${escapeHtml(h.pluginSystemStatus || "-")}</dd>
+        <dt>${escapeHtml(t("hcDashboardState"))}</dt><dd>${escapeHtml(h.dashboardStatus || "-")}</dd>
+    </dl>` : `<div class="muted">${notAvailable()}</div>`;
+
+    const recovery = d.recovery == null
+        ? `<div class="muted">${notAvailable()}</div>`
+        : d.recovery.length
+            ? `<div class="panel-list">${d.recovery.slice(0, 8).map((r) => `<div class="panel-row"><div class="grow">${escapeHtml(watchdogLabel(r.subsystem || "system"))}<div class="sub">${fmtRelative(r.timestamp)}</div></div><span class="pill ${r.result === "success" || r.ok ? "success" : "danger"}">${escapeHtml(auditResultLabel(r.result || (r.ok ? "success" : "failed")))}</span></div>`).join("")}</div>`
+            : `<div class="muted">${escapeHtml(t("hcNoRecovery"))}</div>`;
+
+    const html = `
+        <div class="page-head">
+            <div><h2>${escapeHtml(t("hcTitle"))}</h2><div class="subtitle">${escapeHtml(t("hcSubtitle"))}</div></div>
+            <div class="page-actions"><button class="secondary" type="button" id="hcRefreshBtn">${escapeHtml(t("hcRefresh"))}</button></div>
+        </div>
+        <div class="grid cols-2">
+            <div class="card">
+                <div class="chart-head"><h4>${escapeHtml(t("hcScore"))}</h4></div>
+                ${score == null
+                    ? `<div class="muted">${escapeHtml(t("hcScoreNA"))}</div>`
+                    : `<div class="value ${scoreTone(score) === "success" ? "ok" : scoreTone(score) === "warning" ? "warn" : "bad"}" style="font-size:44px;font-weight:800;">${score}<span class="muted" style="font-size:16px;">/100</span></div>${meterHtml(score, scoreTone(score))}`}
+                <div class="panel-list" style="margin-top:14px;">${checksHtml}</div>
+            </div>
+            <div class="card">
+                <div class="chart-head"><h4>${escapeHtml(t("hcInsights"))}</h4><span class="muted">${escapeHtml(t("hcInsightsHint"))}</span></div>
+                <div class="panel-list">${insightsHtml}</div>
+            </div>
+        </div>
+        <div class="grid cols-2">
+            <div class="card">
+                <div class="chart-head"><h4>${escapeHtml(t("hcPluginIntel"))}</h4><a href="/plugins">${escapeHtml(t("ovViewAll"))}</a></div>
+                ${pluginRows == null ? `<div class="muted">${notAvailable()}</div>` : pluginRows}
+            </div>
+            <div class="card">
+                <div class="chart-head"><h4>${escapeHtml(t("ovColConnection"))}</h4></div>
+                ${kv}
+            </div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+            <div class="chart-head"><h4>${escapeHtml(t("hcRecovery"))}</h4></div>
+            ${recovery}
+        </div>
+    `;
+    withPreservedScroll(() => { content.innerHTML = html; });
+    const btn = document.getElementById("hcRefreshBtn");
+    if (btn) btn.addEventListener("click", () => { apiRecent.clear(); render(); });
+}
+
+(async () => {
+    await requireAuth();
+    renderShell("/health", t("hcTitle"));
+    await render();
+    pollWhileVisible(render, 20000);
+})();
+</script>
+</body>
+</html>

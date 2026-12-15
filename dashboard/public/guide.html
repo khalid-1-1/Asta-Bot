@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دليل استخدام Asta Bot</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<link rel="stylesheet" href="/assets/readme.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/markdown.js"></script>
+<style>
+  html, body { height: auto; min-height: 100%; overflow-y: auto; }
+  body { display: block; }
+  .guide-wrap { max-width: 900px; margin: 0 auto; padding: 16px 14px 56px; }
+  .guide-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .guide-back { display: inline-block; padding: 8px 14px; border: 1px solid var(--border, rgba(255,255,255,.2)); border-radius: 10px; color: inherit; text-decoration: none; font-weight: 700; }
+  .guide-wrap .readme-box { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="guide-wrap">
+  <div class="guide-top">
+    <a class="guide-back" href="/login">← تسجيل الدخول</a>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="theme">🌓</button>
+  </div>
+  <section class="readme-box" aria-label="دليل استخدام Asta Bot">
+    <article class="markdown-body" id="guide" aria-live="polite">جاري تحميل الدليل…</article>
+  </section>
+</div>
+<script>
+  (function () {
+    var box = document.getElementById("guide");
+    function fail() { box.textContent = "تعذر تحميل الدليل، حدّث الصفحة وجرّب تاني."; }
+    fetch("/assets/README.md", { cache: "no-cache", credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("guide"); return r.text(); })
+      .then(function (md) {
+        if (!window.AstaMarkdown) throw new Error("markdown");
+        box.innerHTML = window.AstaMarkdown.render(md);
+      })
+      .catch(fail);
+    var btn = document.getElementById("themeBtn");
+    if (btn && window.AstaTheme) btn.addEventListener("click", function () { window.AstaTheme.toggle(); });
+  })();
+</script>
+</body>
+</html>

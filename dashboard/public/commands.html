@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Dashboard - Command Control</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script>
+
+window.AstaI18n.extend("ar", {
+    cmd_title: "التحكم في الأوامر",
+    cmd_intro: "غيّر أي أمر من هنا بدل ما تعدّل ملفه وترفعه من جديد: الأسماء والبدائل والفئة والوصف وطريقة الاستخدام، ومين يقدر يشغّله (عام / نخبة / أونر / مطور) وفين يشتغل (جروب / خاص / الاثنين). التعديلات بتتطبّق فورًا على كل الحسابات، ومش بتلمس ملفات الإضافات، وبتفضل مطبّقة لما ترفع نسخة جديدة من الإضافة.",
+    cmd_needBot: "لازم يكون فيه بوت شغّال عشان تظهر قايمة الأوامر. شغّل حساب من صفحة الحسابات ثم حدّث الصفحة.",
+    cmd_viewOnly: "عرض فقط: تعديل الأوامر للمطور بس.",
+    cmd_search: "ابحث بالاسم أو الفئة…", cmd_allCats: "كل الفئات", cmd_allLevels: "كل المستويات", cmd_modifiedOnly: "المعدَّلة فقط",
+    cmd_export: "تصدير", cmd_import: "استيراد", cmd_history: "السجل", cmd_categories: "الفئات",
+    cmd_colCommand: "الأمر", cmd_colCategory: "الفئة", cmd_colLevel: "المستوى", cmd_colScope: "النطاق", cmd_colCooldown: "الانتظار", cmd_colState: "الحالة", cmd_edit: "تعديل",
+    cmd_lvPublic: "عام", cmd_lvElite: "نخبة", cmd_lvOwner: "أونر", cmd_lvDeveloper: "مطور",
+    cmd_scBoth: "الاثنين", cmd_scGroup: "جروب فقط", cmd_scPrivate: "خاص فقط",
+    cmd_modified: "معدَّل", cmd_protected: "محمي", cmd_hiddenB: "مخفي", cmd_locked: "مقفول (lock)",
+    cmd_selected: "محدد", cmd_apply: "تطبيق", cmd_clear: "مسح التحديد", cmd_noChange: "— بدون تغيير —", cmd_bulkTitle: "تعديل جماعي للأوامر المحددة",
+    cmd_bulkCategory: "فئة جديدة", cmd_yes: "نعم", cmd_no: "لا", cmd_bulkHidden: "مخفي من القائمة",
+    cmd_editTitle: "تعديل الأمر", cmd_fName: "الاسم الأساسي", cmd_fAliases: "البدائل (مفصولة بفاصلة)", cmd_fCategory: "الفئة", cmd_fDescription: "الوصف", cmd_fUsage: "طريقة الاستخدام",
+    cmd_fLevel: "مين يقدر يشغّله", cmd_fScope: "فين يشتغل", cmd_fCooldown: "الانتظار بين كل استخدام (ثواني)", cmd_fHidden: "إخفاء من القائمة (يفضل شغّال)",
+    cmd_original: "الأصلي في الملف", cmd_useOriginal: "استخدم الأصلي", cmd_save: "حفظ", cmd_resetAll: "رجوع كل شيء للأصلي", cmd_cancel: "إلغاء", cmd_close: "إغلاق",
+    cmd_whoCan: "يقدر يشغّله", cmd_where: "ويشتغل في", cmd_orAbove: "فما فوق",
+    cmd_protectedNote: "أمر محمي: الاسم الأصلي بيفضل دايمًا كبديل عشان الاسترجاع ما يتعطلش.",
+    cmd_saved: "تم الحفظ وتطبيقه على البوتات الشغّالة", cmd_appliedTo: "بوت", cmd_resetDone: "رجع الأمر للأصلي", cmd_undone: "تم التراجع", cmd_imported: "تم الاستيراد",
+    cmd_confirmReset: "ترجّع كل تعديلات هذا الأمر للقيم اللي في الملف؟", cmd_confirmImport: "استيراد التعديلات؟ (الوضع:", cmd_importReplace: "استبدال الكل", cmd_importMerge: "دمج مع الموجود",
+    cmd_catTitle: "أسماء الفئات", cmd_catHelp: "غيّر اسم فئة في كل مكان (قائمة واتساب والداش بورد). الاسم الأصلي هو اسم مجلد الإضافات.", cmd_catRename: "الاسم الجديد", cmd_catReset: "رجوع",
+    cmd_histTitle: "سجل التغييرات", cmd_histEmpty: "لسه مفيش تغييرات.", cmd_undo: "تراجع", cmd_by: "بواسطة", cmd_orphans: "تعديلات لأوامر لم تعد موجودة (تم حذف ملفها):",
+    cmd_none: "مفيش أوامر مطابقة.", cmd_error: "حصل خطأ", cmd_fileError: "ملف التعديلات تالف وتم تجاهله",
+    cmd_actUpdate: "تعديل", cmd_actReset: "رجوع للأصلي", cmd_actBulk: "تعديل جماعي", cmd_actCategory: "اسم فئة", cmd_actImport: "استيراد", cmd_actUndo: "تراجع"
+});
+window.AstaI18n.extend("en", {
+    cmd_title: "Command Control",
+    cmd_intro: "Change any command here instead of editing and re-uploading its file: names and aliases, category, description and usage, who may run it (public / elite / owner / developer) and where it works (group / private / both). Changes apply to every account immediately, never touch the plugin files, and stay in place when you upload a new version of a plugin.",
+    cmd_needBot: "A bot has to be running to list the commands. Start an account from the Accounts page, then refresh.",
+    cmd_viewOnly: "Read-only: only the developer can change commands.",
+    cmd_search: "Search by name or category…", cmd_allCats: "All categories", cmd_allLevels: "All levels", cmd_modifiedOnly: "Modified only",
+    cmd_export: "Export", cmd_import: "Import", cmd_history: "History", cmd_categories: "Categories",
+    cmd_colCommand: "Command", cmd_colCategory: "Category", cmd_colLevel: "Level", cmd_colScope: "Scope", cmd_colCooldown: "Cooldown", cmd_colState: "State", cmd_edit: "Edit",
+    cmd_lvPublic: "Public", cmd_lvElite: "Elite", cmd_lvOwner: "Owner", cmd_lvDeveloper: "Developer",
+    cmd_scBoth: "Both", cmd_scGroup: "Groups only", cmd_scPrivate: "Private only",
+    cmd_modified: "Modified", cmd_protected: "Protected", cmd_hiddenB: "Hidden", cmd_locked: "Locked",
+    cmd_selected: "selected", cmd_apply: "Apply", cmd_clear: "Clear selection", cmd_noChange: "— no change —", cmd_bulkTitle: "Bulk edit the selected commands",
+    cmd_bulkCategory: "New category", cmd_yes: "Yes", cmd_no: "No", cmd_bulkHidden: "Hidden from the menu",
+    cmd_editTitle: "Edit command", cmd_fName: "Main name", cmd_fAliases: "Aliases (comma separated)", cmd_fCategory: "Category", cmd_fDescription: "Description", cmd_fUsage: "Usage",
+    cmd_fLevel: "Who can run it", cmd_fScope: "Where it works", cmd_fCooldown: "Cooldown between uses (seconds)", cmd_fHidden: "Hide from the menu (it keeps working)",
+    cmd_original: "In the file", cmd_useOriginal: "Use the file's value", cmd_save: "Save", cmd_resetAll: "Reset everything to the file", cmd_cancel: "Cancel", cmd_close: "Close",
+    cmd_whoCan: "Can be run by", cmd_where: "and works in", cmd_orAbove: "and above",
+    cmd_protectedNote: "Protected command: its original name always stays as an alias so recovery never breaks.",
+    cmd_saved: "Saved and applied to the running bots", cmd_appliedTo: "bots", cmd_resetDone: "The command is back to the file's values", cmd_undone: "Change undone", cmd_imported: "Imported",
+    cmd_confirmReset: "Reset every override of this command to what the file says?", cmd_confirmImport: "Import these overrides? (mode:", cmd_importReplace: "replace all", cmd_importMerge: "merge with the current ones",
+    cmd_catTitle: "Category names", cmd_catHelp: "Rename a category everywhere (the WhatsApp menu and the Dashboard). The original name is the plugin folder's name.", cmd_catRename: "New name", cmd_catReset: "Reset",
+    cmd_histTitle: "Change history", cmd_histEmpty: "No changes yet.", cmd_undo: "Undo", cmd_by: "by", cmd_orphans: "Overrides for commands that no longer exist (their file was removed):",
+    cmd_none: "No matching commands.", cmd_error: "Something went wrong", cmd_fileError: "The overrides file is corrupt and was ignored",
+    cmd_actUpdate: "edit", cmd_actReset: "reset", cmd_actBulk: "bulk edit", cmd_actCategory: "category name", cmd_actImport: "import", cmd_actUndo: "undo"
+});
+
+let S = null;
+const selected = new Set();
+const filters = { q: "", category: "", level: "", modifiedOnly: false };
+const LV = { public: "cmd_lvPublic", elite: "cmd_lvElite", owner: "cmd_lvOwner", developer: "cmd_lvDeveloper" };
+const LV_BADGE = { public: "success", elite: "info", owner: "warning", developer: "danger" };
+const SC = { both: "cmd_scBoth", group: "cmd_scGroup", private: "cmd_scPrivate" };
+const ACT = { command_update: "cmd_actUpdate", command_reset: "cmd_actReset", command_bulk: "cmd_actBulk", command_category: "cmd_actCategory", command_import: "cmd_actImport", command_undo: "cmd_actUndo", update: "cmd_actUpdate", reset: "cmd_actReset", bulk: "cmd_actBulk", category: "cmd_actCategory", import: "cmd_actImport", undo: "cmd_actUndo" };
+const esc = escapeHtml;
+const $ = (id) => document.getElementById(id);
+const byId = (id) => S.catalog.find((c) => c.pluginId === id);
+
+function notify(text, kind) { const el = $("msg"); if (!el) return; el.className = "muted " + (kind || ""); el.style.color = kind === "err" ? "var(--danger)" : kind === "ok" ? "var(--success)" : ""; el.textContent = text || ""; }
+const appliedNote = (r) => (r && r.applied ? ` (${r.applied.applied}/${r.applied.running} ${t("cmd_appliedTo")})` : "");
+
+function whoCan(level, scope) {
+    return `${t("cmd_whoCan")}: ${t(LV[level])}${level === "public" || level === "developer" ? "" : " " + t("cmd_orAbove")} · ${t("cmd_where")}: ${t(SC[scope])}`;
+}
+
+function rowsHtml() {
+    const q = filters.q.trim().toLowerCase();
+    const rows = S.catalog.filter((c) => {
+        const e = c.effective;
+        if (filters.category && e.category !== filters.category) return false;
+        if (filters.level && e.level !== filters.level) return false;
+        if (filters.modifiedOnly && !c.modified) return false;
+        if (!q) return true;
+        return e.names.some((n) => n.toLowerCase().includes(q)) || (e.category || "").toLowerCase().includes(q) || c.base.names.some((n) => n.toLowerCase().includes(q));
+    });
+    if (!rows.length) return `<tr><td colspan="8" class="muted">${esc(t("cmd_none"))}</td></tr>`;
+    return rows.map((c) => {
+        const e = c.effective;
+        const badges = [
+            c.modified ? `<span class="badge info" title="${esc(Object.keys(c.override || {}).join(", "))}">${esc(t("cmd_modified"))}</span>` : "",
+            c.protected ? `<span class="badge protected">${esc(t("cmd_protected"))}</span>` : "",
+            e.hidden ? `<span class="badge disabled">${esc(t("cmd_hiddenB"))}</span>` : "",
+            e.locked ? `<span class="badge warning">${esc(t("cmd_locked"))}</span>` : "",
+        ].join(" ");
+        return `<tr>
+          <td>${S.canEdit ? `<input type="checkbox" data-sel="${esc(c.pluginId)}" ${selected.has(c.pluginId) ? "checked" : ""} aria-label="select">` : ""}</td>
+          <td><strong>${esc(e.names[0])}</strong>${e.names.length > 1 ? `<div class="muted" style="font-size:12px;">${esc(e.names.slice(1).join(", "))}</div>` : ""}</td>
+          <td>${esc(e.category || "-")}</td>
+          <td><span class="badge ${LV_BADGE[e.level]}">${esc(t(LV[e.level]))}</span></td>
+          <td>${esc(t(SC[e.scope]))}</td>
+          <td>${e.cooldownMs == null ? "-" : esc(String(e.cooldownMs / 1000)) + "s"}</td>
+          <td>${badges}</td>
+          <td>${S.canEdit ? `<button class="secondary" data-edit="${esc(c.pluginId)}">${esc(t("cmd_edit"))}</button>` : ""}</td>
+        </tr>`;
+    }).join("");
+}
+
+function render() {
+    const content = $("content");
+    if (S.needsRunningBot) {
+        content.innerHTML = `<div class="card"><p>${esc(t("cmd_intro"))}</p><p class="bad">${esc(t("cmd_needBot"))}</p></div>`;
+        return;
+    }
+    const cats = [...new Set(S.catalog.map((c) => c.effective.category).filter(Boolean))].sort();
+    content.innerHTML = `
+      <div class="card"><p style="margin:0;line-height:1.8;">${esc(t("cmd_intro"))}</p>
+        ${S.canEdit ? "" : `<p class="muted" style="margin:8px 0 0;">${esc(t("cmd_viewOnly"))}</p>`}
+        ${S.fileError ? `<p class="bad" style="margin:8px 0 0;">${esc(t("cmd_fileError"))}</p>` : ""}
+        ${S.orphans.length ? `<p class="muted" style="margin:8px 0 0;">${esc(t("cmd_orphans"))} ${esc(S.orphans.join(", "))}</p>` : ""}</div>
+      <div class="toolbar">
+        <input type="text" id="q" placeholder="${esc(t("cmd_search"))}" value="${esc(filters.q)}">
+        <select id="fCat"><option value="">${esc(t("cmd_allCats"))}</option>${cats.map((c) => `<option value="${esc(c)}" ${filters.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+        <select id="fLevel"><option value="">${esc(t("cmd_allLevels"))}</option>${S.levels.map((l) => `<option value="${l}" ${filters.level === l ? "selected" : ""}>${esc(t(LV[l]))}</option>`).join("")}</select>
+        <label style="display:inline-flex;gap:6px;align-items:center;"><input type="checkbox" id="fMod" ${filters.modifiedOnly ? "checked" : ""}>${esc(t("cmd_modifiedOnly"))}</label>
+        <span style="margin-inline-start:auto;display:inline-flex;gap:8px;flex-wrap:wrap;">
+          <button class="secondary" id="btnCats">${esc(t("cmd_categories"))}</button>
+          <button class="secondary" id="btnHist">${esc(t("cmd_history"))}</button>
+          <button class="secondary" id="btnExport">${esc(t("cmd_export"))}</button>
+          ${S.canEdit ? `<button class="secondary" id="btnImport">${esc(t("cmd_import"))}</button><input type="file" id="fileImport" accept="application/json,.json" style="display:none">` : ""}
+        </span>
+      </div>
+      <div id="msg" class="muted" role="status" aria-live="polite" style="min-height:22px;"></div>
+      ${S.canEdit ? `<div class="card" id="bulkBar" style="display:none;">
+        <strong><span id="selCount">0</span> ${esc(t("cmd_selected"))}</strong> — ${esc(t("cmd_bulkTitle"))}
+        <div class="toolbar" style="margin-top:10px;">
+          <select id="bLevel"><option value="">${esc(t("cmd_fLevel"))}: ${esc(t("cmd_noChange"))}</option>${S.levels.map((l) => `<option value="${l}">${esc(t(LV[l]))}</option>`).join("")}</select>
+          <select id="bScope"><option value="">${esc(t("cmd_fScope"))}: ${esc(t("cmd_noChange"))}</option>${S.scopes.map((s) => `<option value="${s}">${esc(t(SC[s]))}</option>`).join("")}</select>
+          <input type="text" id="bCat" list="catList" placeholder="${esc(t("cmd_bulkCategory"))}">
+          <select id="bHidden"><option value="">${esc(t("cmd_bulkHidden"))}: ${esc(t("cmd_noChange"))}</option><option value="true">${esc(t("cmd_yes"))}</option><option value="false">${esc(t("cmd_no"))}</option></select>
+          <button class="primary" id="bApply">${esc(t("cmd_apply"))}</button><button class="secondary" id="bClear">${esc(t("cmd_clear"))}</button>
+        </div></div>` : ""}
+      <datalist id="catList">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+      <div class="table-wrap"><table>
+        <thead><tr><th style="width:28px"></th><th>${esc(t("cmd_colCommand"))}</th><th>${esc(t("cmd_colCategory"))}</th><th>${esc(t("cmd_colLevel"))}</th><th>${esc(t("cmd_colScope"))}</th><th>${esc(t("cmd_colCooldown"))}</th><th>${esc(t("cmd_colState"))}</th><th></th></tr></thead>
+        <tbody id="rows">${rowsHtml()}</tbody></table></div>
+`;
+    wire();
+}
+
+function refreshRows() {
+    $("rows").innerHTML = rowsHtml();
+    wireRows();
+    const bar = $("bulkBar"); if (bar) { bar.style.display = selected.size ? "" : "none"; $("selCount").textContent = String(selected.size); }
+}
+
+function wireRows() {
+    document.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openEdit(b.getAttribute("data-edit"))));
+    document.querySelectorAll("[data-sel]").forEach((b) => b.addEventListener("change", () => { const id = b.getAttribute("data-sel"); if (b.checked) selected.add(id); else selected.delete(id); refreshRows(); }));
+}
+
+function wire() {
+    wireRows();
+    $("q").addEventListener("input", (e) => { filters.q = e.target.value; refreshRows(); });
+    $("fCat").addEventListener("change", (e) => { filters.category = e.target.value; refreshRows(); });
+    $("fLevel").addEventListener("change", (e) => { filters.level = e.target.value; refreshRows(); });
+    $("fMod").addEventListener("change", (e) => { filters.modifiedOnly = e.target.checked; refreshRows(); });
+    $("btnCats").addEventListener("click", openCategories);
+    $("btnHist").addEventListener("click", openHistory);
+    $("btnExport").addEventListener("click", doExport);
+    if (S.canEdit) {
+        $("btnImport").addEventListener("click", () => $("fileImport").click());
+        $("fileImport").addEventListener("change", doImport);
+        $("bClear").addEventListener("click", () => { selected.clear(); refreshRows(); });
+        $("bApply").addEventListener("click", doBulk);
+    }
+    refreshRows();
+}
+
+function openModal(html) { $("modalBox").innerHTML = html; $("modal").classList.add("show"); const first = $("modalBox").querySelector("input,select,textarea,button"); if (first) first.focus(); }
+function closeModal() { $("modal").classList.remove("show"); $("modalBox").innerHTML = ""; }
+
+async function call(path, body, okMsg) {
+    try {
+        const r = await api(path, { method: "POST", body });
+        await load(true);
+        notify((okMsg || t("cmd_saved")) + appliedNote(r) + (r.warnings && r.warnings.length ? " — " + r.warnings.join(" · ") : ""), "ok");
+        return r;
+    } catch (e) {
+        notify(e.message || t("cmd_error"), "err");
+        return null;
+    }
+}
+
+function openEdit(id) {
+    const c = byId(id); if (!c) return;
+    const e = c.effective, b = c.base;
+    const hint = (label, value) => `<div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(t("cmd_original"))}: ${esc(value === "" || value == null ? "-" : String(value))}</div>`;
+    const field = (label, inner, orig) => `<div style="margin-bottom:12px;"><label class="field-label">${esc(label)}</label>${inner}${orig || ""}</div>`;
+    openModal(`
+      <h3>${esc(t("cmd_editTitle"))}: ${esc(b.names[0])}${c.protected ? ` <span class="badge protected">${esc(t("cmd_protected"))}</span>` : ""}</h3>
+      ${c.protected ? `<p class="muted" style="font-size:12.5px;">${esc(t("cmd_protectedNote"))}</p>` : ""}
+      <form id="editForm" autocomplete="off">
+        ${field(t("cmd_fName"), `<input type="text" id="eName" value="${esc(e.names[0])}" maxlength="32" required>`, hint("", b.names[0]))}
+        ${field(t("cmd_fAliases"), `<input type="text" id="eAliases" value="${esc(e.names.slice(1).join(", "))}">`, hint("", b.names.slice(1).join(", ")))}
+        ${field(t("cmd_fCategory"), `<input type="text" id="eCat" list="catList" value="${esc(e.category || "")}" maxlength="40">`, hint("", b.category))}
+        ${field(t("cmd_fDescription"), `<textarea id="eDesc" rows="2" maxlength="400" style="width:100%;box-sizing:border-box;">${esc(e.description || "")}</textarea>`, hint("", b.description))}
+        ${field(t("cmd_fUsage"), `<textarea id="eUsage" rows="2" maxlength="400" style="width:100%;box-sizing:border-box;">${esc(e.usage || "")}</textarea>`, hint("", b.usage))}
+        ${field(t("cmd_fLevel"), `<select id="eLevel">${S.levels.map((l) => `<option value="${l}" ${e.level === l ? "selected" : ""}>${esc(t(LV[l]))}</option>`).join("")}</select>`, hint("", t(LV[b.level]) + (b.locked ? " (lock)" : "")))}
+        ${field(t("cmd_fScope"), `<select id="eScope">${S.scopes.map((s) => `<option value="${s}" ${e.scope === s ? "selected" : ""}>${esc(t(SC[s]))}</option>`).join("")}</select>`, hint("", t(SC[b.scope])))}
+        <div id="eWho" class="muted" style="margin:-4px 0 12px;font-size:12.5px;"></div>
+        ${field(t("cmd_fCooldown"), `<input type="number" id="eCool" min="0" max="3600" step="0.5" value="${e.cooldownMs == null ? "" : e.cooldownMs / 1000}">`, hint("", b.cooldownMs == null ? "-" : b.cooldownMs / 1000 + "s"))}
+        <label style="display:inline-flex;gap:8px;align-items:center;margin-bottom:14px;"><input type="checkbox" id="eHidden" ${e.hidden ? "checked" : ""}>${esc(t("cmd_fHidden"))}</label>
+        <div class="toolbar" style="margin:0;">
+          <button class="primary" type="submit">${esc(t("cmd_save"))}</button>
+          <button class="secondary" type="button" id="eUseFile">${esc(t("cmd_useOriginal"))}</button>
+          <button class="secondary" type="button" id="eReset" ${c.modified ? "" : "disabled"}>${esc(t("cmd_resetAll"))}</button>
+          <button class="secondary" type="button" id="eCancel" style="margin-inline-start:auto;">${esc(t("cmd_cancel"))}</button>
+        </div>
+      </form>`);
+    const who = () => { $("eWho").textContent = whoCan($("eLevel").value, $("eScope").value); };
+    $("eLevel").addEventListener("change", who); $("eScope").addEventListener("change", who); who();
+    $("eCancel").addEventListener("click", closeModal);
+    $("eUseFile").addEventListener("click", () => {
+        $("eName").value = b.names[0]; $("eAliases").value = b.names.slice(1).join(", "); $("eCat").value = b.category || "";
+        $("eDesc").value = b.description || ""; $("eUsage").value = b.usage || ""; $("eLevel").value = b.level; $("eScope").value = b.scope;
+        $("eCool").value = b.cooldownMs == null ? "" : b.cooldownMs / 1000; $("eHidden").checked = b.hidden; who();
+    });
+    $("eReset").addEventListener("click", async () => { if (!(await confirmDialog({ message: t("cmd_confirmReset"), danger: true }))) return; closeModal(); await call("/api/commands/reset", { pluginId: id }, t("cmd_resetDone")); });
+    $("editForm").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const names = [$("eName").value.trim(), ...$("eAliases").value.split(/[,،]/).map((s) => s.trim()).filter(Boolean)];
+        const next = { names, category: $("eCat").value.trim(), description: $("eDesc").value, usage: $("eUsage").value, level: $("eLevel").value, scope: $("eScope").value, hidden: $("eHidden").checked };
+        const cool = $("eCool").value.trim();
+        next.cooldownMs = cool === "" ? null : Math.round(Number(cool) * 1000);
+        const changes = {};
+        const cur = { names: e.names, category: e.category || "", description: e.description || "", usage: e.usage || "", level: e.level, scope: e.scope, hidden: e.hidden, cooldownMs: e.cooldownMs };
+        for (const k of Object.keys(next)) {
+            if (JSON.stringify(next[k]) === JSON.stringify(cur[k])) continue;
+            if (k === "cooldownMs" && next[k] === null) { changes[k] = null; continue; }
+            if (k === "category" && next[k] === "") { changes[k] = null; continue; }
+            changes[k] = next[k];
+        }
+        if (!Object.keys(changes).length) { closeModal(); return; }
+        closeModal();
+        await call("/api/commands/update", { pluginId: id, changes });
+    });
+}
+
+async function doBulk() {
+    const changes = {};
+    if ($("bLevel").value) changes.level = $("bLevel").value;
+    if ($("bScope").value) changes.scope = $("bScope").value;
+    if ($("bCat").value.trim()) changes.category = $("bCat").value.trim();
+    if ($("bHidden").value) changes.hidden = $("bHidden").value === "true";
+    if (!Object.keys(changes).length) return;
+    const r = await call("/api/commands/bulk", { pluginIds: [...selected], changes });
+    if (r) { selected.clear(); refreshRows(); }
+}
+
+function openCategories() {
+    const originals = [...new Set(S.catalog.map((c) => c.base.category).filter(Boolean))].sort();
+    openModal(`
+      <h3>${esc(t("cmd_catTitle"))}</h3><p class="muted" style="font-size:12.5px;">${esc(t("cmd_catHelp"))}</p>
+      <div style="max-height:52vh;overflow:auto;">${originals.map((o) => `
+        <div class="toolbar" style="margin:0 0 8px;"><span style="min-width:120px;"><strong>${esc(o)}</strong></span>
+          ${S.canEdit ? `<input type="text" data-cat="${esc(o)}" value="${esc(S.categories[o] || "")}" placeholder="${esc(t("cmd_catRename"))}" maxlength="40">
+          <button class="secondary" data-cat-save="${esc(o)}">${esc(t("cmd_save"))}</button>
+          <button class="secondary" data-cat-reset="${esc(o)}" ${S.categories[o] ? "" : "disabled"}>${esc(t("cmd_catReset"))}</button>` : `<span>${esc(S.categories[o] || "-")}</span>`}</div>`).join("")}</div>
+      <div class="toolbar" style="margin-top:12px;"><button class="secondary" id="mClose">${esc(t("cmd_close"))}</button></div>`);
+    $("mClose").addEventListener("click", closeModal);
+    document.querySelectorAll("[data-cat-save]").forEach((b) => b.addEventListener("click", async () => {
+        const from = b.getAttribute("data-cat-save"); const input = document.querySelector(`[data-cat="${CSS.escape(from)}"]`);
+        closeModal(); await call("/api/commands/category", { from, to: input.value.trim() || null });
+    }));
+    document.querySelectorAll("[data-cat-reset]").forEach((b) => b.addEventListener("click", async () => { closeModal(); await call("/api/commands/category", { from: b.getAttribute("data-cat-reset"), to: null }); }));
+}
+
+function openHistory() {
+    const items = S.history;
+    openModal(`
+      <h3>${esc(t("cmd_histTitle"))}</h3>
+      <div style="max-height:56vh;overflow:auto;">${items.length ? items.map((h) => `
+        <div class="toolbar" style="margin:0 0 8px;align-items:flex-start;">
+          <div style="flex:1;min-width:200px;"><strong>${esc(t(ACT[h.action] || "cmd_actUpdate"))}</strong> · ${esc(h.targets.join(", "))}${h.targetCount > h.targets.length ? " +" + (h.targetCount - h.targets.length) : ""}
+            <div class="muted" style="font-size:12px;">${esc(fmtWhen(h.at))} · ${esc(t("cmd_by"))} ${esc(h.by || "-")} · ${esc(h.fields.join(", "))}</div></div>
+          ${S.canEdit ? `<button class="secondary" data-undo="${esc(h.id)}">${esc(t("cmd_undo"))}</button>` : ""}
+        </div>`).join("") : `<p class="muted">${esc(t("cmd_histEmpty"))}</p>`}</div>
+      <div class="toolbar" style="margin-top:12px;"><button class="secondary" id="mClose">${esc(t("cmd_close"))}</button></div>`);
+    $("mClose").addEventListener("click", closeModal);
+    document.querySelectorAll("[data-undo]").forEach((b) => b.addEventListener("click", async () => { closeModal(); await call("/api/commands/undo", { id: b.getAttribute("data-undo") }, t("cmd_undone")); }));
+}
+
+async function doExport() {
+    try {
+        const d = await api("/api/commands/export");
+        const blob = new Blob([JSON.stringify({ plugins: d.plugins, categories: d.categories }, null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "command-overrides.json"; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) { notify(e.message, "err"); }
+}
+async function doImport(ev) {
+    const file = ev.target.files && ev.target.files[0]; ev.target.value = "";
+    if (!file) return;
+    const text = await file.text();
+    const replace = await chooseDialog({ message: t("cmd_confirmImport"), yesLabel: t("cmd_importReplace"), noLabel: t("cmd_importMerge") });
+    if (replace === null) return;
+    await call("/api/commands/import", { data: text, mode: replace ? "replace" : "merge" }, t("cmd_imported"));
+}
+
+async function load(keepScroll) {
+    try { S = await api("/api/commands"); }
+    catch (e) { $("content").innerHTML = e.offline ? offlineState() : errorState(e.message); return; }
+    if (keepScroll) withPreservedScroll(render); else render();
+}
+
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("modal") && $("modal").classList.contains("show")) closeModal(); });
+(async () => {
+    await requireAuth();
+    renderShell("/commands", t("cmd_title"));
+
+    document.body.insertAdjacentHTML("beforeend", '<div class="modal-overlay" id="modal"><div class="modal-box wide" role="dialog" aria-modal="true" id="modalBox"></div></div>');
+    await load(false);
+})();
+</script>
+</body>
+</html>

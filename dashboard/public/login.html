@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Asta Bot</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+<script src="/assets/i18n-saas.js"></script>
+
+</head>
+<body>
+<div class="auth-tools">
+  <button class="icon-btn" id="themeBtn" type="button"></button>
+  <button class="icon-btn" id="langToggleBtn" type="button"></button>
+</div>
+
+<main class="auth-page">
+  <section class="auth-aside" aria-hidden="false">
+    <div class="auth-grid-bg"></div>
+    <div class="auth-brand">
+      <div class="auth-logo" data-icon="logo"></div>
+      <div>
+        <div class="auth-brand-name" data-i18n="brandName"></div>
+        <div class="auth-brand-sub" data-i18n="brandSub"></div>
+      </div>
+    </div>
+    <div class="auth-hero">
+      <h1 data-i18n="s_authHeroTitle"></h1>
+      <p data-i18n="s_authHeroText"></p>
+    </div>
+    <div>
+      <div class="auth-features">
+        <div class="auth-feature"><span data-icon="phone"></span><span data-i18n="s_authF1"></span></div>
+        <div class="auth-feature"><span data-icon="plugins"></span><span data-i18n="s_authF2"></span></div>
+        <div class="auth-feature"><span data-icon="stats"></span><span data-i18n="s_authF3"></span></div>
+        <div class="auth-feature"><span data-icon="shield"></span><span data-i18n="s_authF4"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="auth-main">
+    <div class="auth-card" id="authBox" aria-label="Account">
+      <h2 id="authTitle"></h2>
+      <p class="auth-lead" id="authLead"></p>
+      <div class="auth-tabs" role="tablist">
+        <button type="button" role="tab" id="tabLogin" aria-selected="true" aria-controls="loginForm" data-i18n="s_loginTab"></button>
+        <button type="button" role="tab" id="tabRegister" aria-selected="false" aria-controls="registerForm" data-i18n="s_registerTab"></button>
+      </div>
+      <div class="auth-error" id="err" role="alert" aria-live="polite"></div>
+
+      <form id="loginForm" role="tabpanel" aria-labelledby="tabLogin">
+        <div class="auth-field">
+          <label class="field-label" for="username"><span data-icon="account"></span><span data-i18n="username"></span></label>
+          <input type="text" id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="auth-field">
+          <label class="field-label" for="password"><span data-icon="lock"></span><span data-i18n="password"></span></label>
+          <input type="password" id="password" autocomplete="current-password" required>
+        </div>
+        <button class="primary" type="submit" id="submitBtn"><span data-i18n="signIn"></span><span data-icon="arrowLeft" class="flip-rtl"></span></button>
+      </form>
+
+      <form id="registerForm" role="tabpanel" aria-labelledby="tabRegister" style="display:none;">
+        <div class="auth-field">
+          <label class="field-label" for="regUsername"><span data-icon="account"></span><span data-i18n="username"></span></label>
+          <input type="text" id="regUsername" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required>
+        </div>
+        <div class="auth-field">
+          <label class="field-label" for="regPassword"><span data-icon="lock"></span><span data-i18n="newPassword"></span></label>
+          <input type="password" id="regPassword" autocomplete="new-password" minlength="8" maxlength="128" required>
+        </div>
+        <div class="pw-meter" id="pwMeter" data-level="0" aria-hidden="true"><span></span></div>
+        <div class="auth-field">
+          <label class="field-label" for="regPassword2"><span data-icon="key"></span><span data-i18n="s_confirmPassword"></span></label>
+          <input type="password" id="regPassword2" autocomplete="new-password" minlength="8" maxlength="128" required>
+        </div>
+        <button class="primary" type="submit" id="registerBtn"><span data-i18n="createAccountBtn"></span><span data-icon="arrowLeft" class="flip-rtl"></span></button>
+        <p class="auth-hint" data-i18n="s_registerNote"></p>
+      </form>
+
+      <div class="auth-links">
+        <button type="button" class="link-btn" id="forgotBtn" data-i18n="s_forgotLink"></button>
+        <button type="button" class="link-btn" id="reportBtn" data-i18n="s_reportLink"></button>
+        <a class="link-btn" href="/guide">📖 دليل استخدام Asta Bot</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-overlay" id="repDialog" role="dialog" aria-modal="true" aria-labelledby="repTitle">
+      <div class="modal-box">
+        <h3 id="repTitle"></h3>
+        <p class="muted rep-note" id="repHelp"></p>
+        <form id="repForm" novalidate>
+          <div id="repUserRow">
+            <label class="field-label" for="repUsername" data-i18n="s_repUsername"></label>
+            <input type="text" id="repUsername" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64">
+          </div>
+          <label class="field-label" for="repContact" id="repContactLabel"></label>
+          <input type="text" id="repContact" autocomplete="off" maxlength="120" dir="auto">
+          <label class="field-label" for="repMessage" id="repMessageLabel"></label>
+          <textarea id="repMessage" maxlength="1500" dir="auto"></textarea>
+          <div class="rep-hp" aria-hidden="true"><label>Website<input type="text" id="repWebsite" tabindex="-1" autocomplete="off"></label></div>
+          <div class="error-text" id="repErr" role="alert" aria-live="polite"></div>
+          <div class="toolbar" style="margin:12px 0 0;">
+            <button class="primary" type="submit" id="repSend" data-i18n="s_repSend"></button>
+            <button class="secondary" type="button" id="repCancel" data-i18n="s_repClose"></button>
+          </div>
+        </form>
+        <div id="repDone" style="display:none;">
+          <p class="rep-ok" id="repDoneText" style="line-height:1.8;"></p>
+          <p class="muted rep-note" data-i18n="s_repDoneNote"></p>
+          <div class="toolbar" style="margin:12px 0 0;"><button class="primary" type="button" id="repDoneClose" data-i18n="s_repClose"></button></div>
+        </div>
+      </div>
+    </div>
+
+    
+    
+
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var t = function (k) { return window.AstaI18n.t(k); };
+  var mode = "login";
+
+  function paintIcons() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-icon]"), function (el) {
+      el.innerHTML = window.AstaIcons.svg(el.getAttribute("data-icon"), "ic");
+      el.style.display = "inline-flex";
+    });
+  }
+  function paintTheme() {
+    var light = window.AstaTheme && window.AstaTheme.get() === "light";
+    $("themeBtn").innerHTML = window.AstaIcons.svg(light ? "moon" : "sun", "ic");
+    $("themeBtn").title = t("themeToggle");
+  }
+  function showErr(message) {
+    var el = $("err");
+    el.textContent = "";
+    if (!message) return;
+    var icon = document.createElement("span");
+    icon.innerHTML = window.AstaIcons.svg("warning", "ic");
+    var text = document.createElement("span");
+    text.textContent = message;
+    el.appendChild(icon);
+    el.appendChild(text);
+  }
+  function paintHeading() {
+    $("authTitle").textContent = t(mode === "login" ? "s_authWelcome" : "s_authCreateTitle");
+    $("authLead").textContent = t(mode === "login" ? "s_authWelcomeLead" : "s_authCreateLead");
+  }
+  function scorePassword(v) {
+    var n = 0;
+    if (v.length >= 8) n++;
+    if (v.length >= 12) n++;
+    if (/[a-z]/.test(v) && /[A-Z]/.test(v)) n++;
+    if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) n++;
+    return v.length ? Math.max(1, n) : 0;
+  }
+  function applyI18n() {
+    document.title = t("s_landingTitle");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (el) { el.textContent = t(el.getAttribute("data-i18n")); });
+    var lang = window.AstaI18n.get();
+    $("langToggleBtn").textContent = lang === "ar" ? "EN" : "AR";
+    $("langToggleBtn").title = t("langToggle");
+    paintIcons();
+    paintHeading();
+    paintTheme();
+  }
+  $("langToggleBtn").addEventListener("click", function () { window.AstaI18n.toggle(); applyI18n(); });
+  $("themeBtn").addEventListener("click", function () { window.AstaTheme.toggle(); paintTheme(); });
+  applyI18n();
+  paintTheme();
+
+  function setMode(next) {
+    mode = next;
+    var isLogin = mode === "login";
+    $("loginForm").style.display = isLogin ? "block" : "none";
+    $("registerForm").style.display = isLogin ? "none" : "block";
+    $("tabLogin").setAttribute("aria-selected", String(isLogin));
+    $("tabRegister").setAttribute("aria-selected", String(!isLogin));
+    showErr("");
+    paintHeading();
+    var first = isLogin ? $("username") : $("regUsername");
+    first.focus();
+  }
+  $("tabLogin").addEventListener("click", function () { setMode("login"); });
+  $("tabRegister").addEventListener("click", function () { setMode("register"); });
+  $("regPassword").addEventListener("input", function () { $("pwMeter").setAttribute("data-level", String(scorePassword(this.value))); $("pwMeter").firstChild.style.width = (scorePassword(this.value) * 25) + "%"; });
+
+
+  window.AstaI18n.extend("ar", {
+    s_forgotLink: "نسيت كلمة السر؟", s_reportLink: "إبلاغ عن مشكلة",
+    s_forgotTitle: "نسيت كلمة السر",
+    s_forgotHelp: "اكتب اسم المستخدم ووسيلة تواصل (رقم واتساب أو يوزر تيليجرام). طلبك هيوصل للمطور، وبعد ما يتأكد إنك صاحب الحساب هيبعتلك كلمة سر مؤقتة. غيّرها أول ما تدخل.",
+    s_repTitle: "إبلاغ عن مشكلة", s_repHelp: "اشرح المشكلة اللي واجهتك وهتوصل للمطور مباشرة.",
+    s_repUsername: "اسم المستخدم", s_repContact: "وسيلة التواصل (واتساب أو تيليجرام)", s_repContactOpt: "وسيلة التواصل (اختياري)",
+    s_repMessage: "وصف المشكلة", s_repNote: "معلومة تساعد المطور يتأكد إنك صاحب الحساب (اختياري)",
+    s_repSend: "إرسال", s_repSending: "جاري الإرسال…", s_repClose: "إغلاق",
+    s_repDone: "وصل طلبك للمطور. رقم الطلب:", s_repDoneNote: "احتفظ بالرقم ده لو احتجت تسأل عن طلبك.",
+    s_repErrUsername: "اكتب اسم المستخدم (3 حروف على الأقل).", s_repErrContact: "اكتب وسيلة تواصل عشان المطور يوصلك.",
+    s_repErrMessage: "اشرح المشكلة (5 حروف على الأقل).",
+    s_repTooMany: "بعتّ طلبات كتير. حاول تاني بعد شوية.", s_repFail: "معرفناش نبعت الطلب دلوقتي. حاول تاني بعد شوية."
+  });
+  window.AstaI18n.extend("en", {
+    s_forgotLink: "Forgot your password?", s_reportLink: "Report a problem",
+    s_forgotTitle: "Forgot your password",
+    s_forgotHelp: "Enter your username and a way to reach you (WhatsApp number or Telegram username). Your request goes to the developer, who will send you a temporary password once they are sure the account is yours. Change it as soon as you sign in.",
+    s_repTitle: "Report a problem", s_repHelp: "Describe what went wrong. It goes straight to the developer.",
+    s_repUsername: "Username", s_repContact: "How to reach you (WhatsApp or Telegram)", s_repContactOpt: "How to reach you (optional)",
+    s_repMessage: "What happened", s_repNote: "Anything that helps prove the account is yours (optional)",
+    s_repSend: "Send", s_repSending: "Sending…", s_repClose: "Close",
+    s_repDone: "Your request reached the developer. Reference:", s_repDoneNote: "Keep this reference in case you need to ask about it.",
+    s_repErrUsername: "Enter your username (at least 3 characters).", s_repErrContact: "Enter a way for the developer to reach you.",
+    s_repErrMessage: "Describe the problem (at least 5 characters).",
+    s_repTooMany: "Too many requests. Please try again later.", s_repFail: "Could not send right now. Please try again shortly."
+  });
+
+  var repKind = "bug";
+  function openReport(kind) {
+    repKind = kind;
+    var pw = kind === "password";
+    $("repTitle").textContent = t(pw ? "s_forgotTitle" : "s_repTitle");
+    $("repHelp").textContent = t(pw ? "s_forgotHelp" : "s_repHelp");
+    $("repUserRow").style.display = pw ? "block" : "none";
+    $("repContactLabel").textContent = t("s_repContact");
+    $("repMessageLabel").textContent = t(pw ? "s_repNote" : "s_repMessage");
+    $("repUsername").value = pw ? $("username").value : "";
+    $("repContact").value = ""; $("repMessage").value = ""; $("repWebsite").value = "";
+    $("repErr").textContent = "";
+    $("repForm").style.display = "block"; $("repDone").style.display = "none";
+    $("repSend").disabled = false; $("repSend").textContent = t("s_repSend");
+    $("repDialog").classList.add("show");
+    ($(pw ? "repUsername" : "repMessage")).focus();
+  }
+  function closeReport() { $("repDialog").classList.remove("show"); }
+  $("forgotBtn").addEventListener("click", function () { openReport("password"); });
+  $("reportBtn").addEventListener("click", function () { openReport("bug"); });
+  $("repCancel").addEventListener("click", closeReport);
+  $("repDoneClose").addEventListener("click", closeReport);
+  $("repDialog").addEventListener("click", function (e) { if (e.target === $("repDialog")) closeReport(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeReport(); });
+
+  $("repForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var err = $("repErr"), btn = $("repSend"), pw = repKind === "password";
+    var username = $("repUsername").value.trim(), contact = $("repContact").value.trim(), message = $("repMessage").value.trim();
+    err.textContent = "";
+    if (pw && username.length < 3) { err.textContent = t("s_repErrUsername"); return; }
+    if (contact.length < 3) { err.textContent = t("s_repErrContact"); return; }
+    if (!pw && message.length < 5) { err.textContent = t("s_repErrMessage"); return; }
+    btn.disabled = true; btn.textContent = t("s_repSending");
+    try {
+      var res = await fetch("/api/public/report", {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ type: repKind, username: pw ? username : undefined, contact: contact, message: message, website: $("repWebsite").value })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (res.status === 429) throw new Error(t("s_repTooMany"));
+      if (!res.ok) throw new Error(t("s_repFail"));
+      var id = document.createElement("span"); id.className = "rep-id"; id.textContent = data.id || "";
+      $("repDoneText").textContent = t("s_repDone") + " ";
+      if (data.id) $("repDoneText").appendChild(id);
+      $("repForm").style.display = "none"; $("repDone").style.display = "block";
+    } catch (ex) {
+      err.textContent = ex.message || t("s_repFail");
+      btn.disabled = false; btn.textContent = t("s_repSend");
+    }
+  });
+
+  applyI18n();
+
+  $("loginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var btn = $("submitBtn");
+    showErr(""); btn.disabled = true; btn.classList.add("loading"); btn.firstChild.textContent = t("signingIn");
+    try {
+      var res = await fetch("/api/auth/login", {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ username: $("username").value, password: $("password").value })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(data.error || "Login failed");
+      var home = data.home || "/";
+      var next = new URLSearchParams(window.location.search).get("next");
+      var safe = next && /^\/[A-Za-z0-9_\/-]*$/.test(next) && next.indexOf("//") !== 0 && next !== "/login" && (home.indexOf("/my") === 0 ? next.indexOf("/my") === 0 : next.indexOf("/my") !== 0);
+      window.location.href = safe ? next : home;
+    } catch (err) {
+      showErr(err.message);
+    } finally {
+      btn.disabled = false; btn.classList.remove("loading"); btn.firstChild.textContent = t("signIn");
+    }
+  });
+
+  $("registerForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var btn = $("registerBtn");
+    showErr("");
+    if ($("regPassword").value !== $("regPassword2").value) { showErr(t("s_passwordsMismatch")); return; }
+    btn.disabled = true; btn.classList.add("loading"); btn.firstChild.textContent = t("creatingAccount");
+    try {
+      var res = await fetch("/api/auth/register", {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ username: $("regUsername").value, password: $("regPassword").value })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(data.error || "Could not create account");
+      window.location.href = data.redirect || "/my/whatsapp";
+    } catch (err) {
+      showErr(err.message);
+      btn.disabled = false; btn.classList.remove("loading"); btn.firstChild.textContent = t("createAccountBtn");
+    }
+  });
+})();
+</script>
+</body>
+</html>

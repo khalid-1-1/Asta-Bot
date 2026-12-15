@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Dashboard - Problems and Solutions</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script>
+let KB = { items: [], categories: [], canEdit: false };
+let editingId = null;
+
+function itemHtml(i) {
+    const tools = KB.canEdit ? `<div class="kb-tools"><button class="secondary" data-act="edit" data-id="${escapeHtml(i.id)}">${escapeHtml(t("kbEdit"))}</button><button class="danger" data-act="del" data-id="${escapeHtml(i.id)}">${escapeHtml(t("kbDelete"))}</button></div>` : "";
+    return `<details class="card kb-item"><summary><span class="kb-title">${escapeHtml(i.title)}</span><span class="badge info">${escapeHtml(i.category)}</span></summary>
+        ${i.problem ? `<p class="muted kb-problem">${escapeHtml(i.problem)}</p>` : ""}
+        <div class="kb-solution"><strong>${escapeHtml(t("kbSolution"))}:</strong><p>${escapeHtml(i.solution)}</p></div>${tools}</details>`;
+}
+
+function drawList() {
+    const q = document.getElementById("kbQ").value.trim().toLowerCase();
+    const cat = document.getElementById("kbCat").value;
+    const shown = KB.items.filter((i) => (!cat || i.category === cat) && (!q || `${i.title} ${i.problem} ${i.solution}`.toLowerCase().includes(q)));
+    document.getElementById("kbList").innerHTML = shown.length ? shown.map(itemHtml).join("") : emptyState(t("kbEmpty"));
+}
+
+function fillForm(item) {
+    editingId = item ? item.id : null;
+    document.getElementById("kbTitle").value = item ? item.title : "";
+    document.getElementById("kbProblem").value = item ? item.problem : "";
+    document.getElementById("kbSolution").value = item ? item.solution : "";
+    document.getElementById("kbCatSel").value = item ? item.category : KB.categories[KB.categories.length - 1];
+    document.getElementById("kbSave").textContent = item ? t("kbSaveEdit") : t("kbAdd");
+    document.getElementById("kbCancel").style.display = item ? "inline-block" : "none";
+}
+
+async function load() {
+    KB = await api("/api/kb");
+    const catOpts = KB.categories.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    document.getElementById("kbCat").innerHTML = `<option value="">${escapeHtml(t("kbAllCats"))}</option>${catOpts}`;
+    if (KB.canEdit) document.getElementById("kbCatSel").innerHTML = catOpts;
+    drawList();
+}
+
+async function render() {
+    const content = document.getElementById("content");
+    content.innerHTML = loadingState(t("loading"));
+    try { KB = await api("/api/kb"); } catch (e) { content.innerHTML = e.offline ? offlineState() : errorState(e.message); return; }
+    const form = KB.canEdit ? `<div class="card kb-form"><h3>${escapeHtml(t("kbFormTitle"))}</h3>
+        <label>${escapeHtml(t("kbTitleLabel"))}</label><input id="kbTitle" maxlength="140">
+        <label>${escapeHtml(t("kbCategory"))}</label><select id="kbCatSel"></select>
+        <label>${escapeHtml(t("kbProblemLabel"))}</label><textarea id="kbProblem" rows="3" maxlength="1000"></textarea>
+        <label>${escapeHtml(t("kbSolution"))}</label><textarea id="kbSolution" rows="5" maxlength="2500"></textarea>
+        <div class="toolbar"><button class="primary" id="kbSave" type="button">${escapeHtml(t("kbAdd"))}</button><button class="secondary" id="kbCancel" type="button" style="display:none">${escapeHtml(t("cancel"))}</button></div></div>` : "";
+    content.innerHTML = `<div class="toolbar kb-bar"><input id="kbQ" type="search" placeholder="${escapeHtml(t("kbSearch"))}"><select id="kbCat"></select></div>${form}<div id="kbList" class="kb-list"></div>`;
+    await load();
+    document.getElementById("kbQ").addEventListener("input", drawList);
+    document.getElementById("kbCat").addEventListener("change", drawList);
+    document.getElementById("kbList").addEventListener("click", async (e) => {
+        const btn = e.target.closest("button[data-act]");
+        if (!btn) return;
+        const item = KB.items.find((i) => i.id === btn.dataset.id);
+        if (!item) return;
+        if (btn.dataset.act === "edit") { fillForm(item); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+        if (!(await confirmDialog({ title: t("kbDelete"), message: item.title, confirmText: t("kbDelete"), cancelText: t("cancel"), danger: true }))) return;
+        try { await api("/api/kb/delete", { method: "POST", body: { id: item.id } }); toast(t("kbDeleted"), "success"); await load(); } catch (err) { toast(err.message, "error"); }
+    });
+    if (KB.canEdit) {
+        document.getElementById("kbCancel").addEventListener("click", () => fillForm(null));
+        document.getElementById("kbSave").addEventListener("click", async () => {
+            const body = { title: document.getElementById("kbTitle").value, category: document.getElementById("kbCatSel").value, problem: document.getElementById("kbProblem").value, solution: document.getElementById("kbSolution").value };
+            try {
+                if (editingId) await api("/api/kb/update", { method: "POST", body: { ...body, id: editingId } });
+                else await api("/api/kb", { method: "POST", body });
+                toast(t("kbSaved"), "success");
+                await load();
+                fillForm(null);
+            } catch (err) { toast(err.message, "error"); }
+        });
+        fillForm(null);
+    }
+}
+
+(async () => {
+    await requireAuth();
+    renderShell("/kb", t("navKb"));
+    await render();
+})();
+</script>
+</body>
+</html>

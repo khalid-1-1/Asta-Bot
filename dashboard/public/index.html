@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Bot</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script src="/assets/charts.js"></script>
+<script>
+let pollTimer = null;
+const memHistory = [];
+const cpuHistory = [];
+let lastCpuSample = null;
+let firstLoad = true;
+
+const C = {
+    violet: "var(--chart-1)", cyan: "var(--chart-2)", success: "var(--chart-3)",
+    warning: "var(--chart-4)", danger: "var(--chart-5)", violet2: "var(--chart-6)",
+};
+
+function pushHistory(arr, val, max = 30) {
+    arr.push(val);
+    if (arr.length > max) arr.shift();
+}
+
+function estimateCpuPercent(cpuUserMs) {
+    const now = Date.now();
+    if (lastCpuSample == null) {
+        lastCpuSample = { ms: now, cpuUserMs };
+        return null;
+    }
+    const dWall = now - lastCpuSample.ms;
+    const dCpu = cpuUserMs - lastCpuSample.cpuUserMs;
+    lastCpuSample = { ms: now, cpuUserMs };
+    if (dWall <= 0) return null;
+    return Math.max(0, Math.min(100, (dCpu / dWall) * 100));
+}
+
+function statCard(label, value, opts = {}) {
+    const { icon: iconName = "overview", tone = "", sub = "", scope = "", primary = false } = opts;
+    return `<div class="card stat-card${primary ? " stat-card--primary" : ""}">
+        <div class="top-row">
+            <div class="label">${escapeHtml(label)}</div>
+            <div class="icon-wrap ${tone}">${icon(iconName)}</div>
+        </div>
+        <div class="value ${tone === "danger" ? "bad" : tone === "success" ? "ok" : tone === "warning" ? "warn" : ""}">${value}</div>
+        ${sub ? `<div class="sub">${sub}</div>` : ""}
+        ${scope ? `<div class="scope-line">${escapeHtml(scope)}</div>` : ""}
+    </div>`;
+}
+
+function feedItem(tone, iconName, text, when) {
+    return `<div class="feed-item">
+        <div class="feed-dot ${tone}">${icon(iconName, "ic")}</div>
+        <div class="feed-body">
+            <div class="feed-text">${text}</div>
+            <div class="feed-when">${fmtRelative(when)}</div>
+        </div>
+    </div>`;
+}
+
+function buildActivityFeed(notifItems, auditEntries, recoveryEntries) {
+    const events = [];
+    (notifItems || []).forEach((n) => events.push({ t: n.createdAt, tone: "info", icon: "bell", text: escapeHtml(n.text) }));
+    (auditEntries || []).forEach((a) => events.push({
+        t: a.timestamp,
+        tone: a.result === "success" ? "success" : a.result === "failed" ? "danger" : "warning",
+        icon: "audit",
+        text: `<strong>${escapeHtml(a.admin || "system")}</strong> ${escapeHtml(a.action)}${a.target ? ` &middot; ${escapeHtml(a.target)}` : ""}`,
+    }));
+    (recoveryEntries || []).forEach((r) => events.push({
+        t: r.timestamp,
+        tone: r.result === "success" || r.ok ? "success" : "danger",
+        icon: "controls",
+        text: `${escapeHtml(t("selfHealingPrefix"))} <strong>${escapeHtml(r.subsystem || "system")}</strong> &middot; ${escapeHtml(r.result || (r.ok ? "success" : "failed"))}`,
+    }));
+    events.sort((a, b) => new Date(b.t || 0) - new Date(a.t || 0));
+    return events.slice(0, 10);
+}
+
+function watchdogStateLabel(state) {
+    const key = "wdState_" + String(state || "").toLowerCase();
+    const translated = t(key);
+    return translated === key ? String(state || "-") : translated;
+}
+
+function watchdogLabel(name) {
+    const key = "wd_" + String(name || "").replace(/[^a-zA-Z]/g, "");
+    const translated = t(key);
+    return translated === key ? String(name || "-") : translated;
+}
+
+function healthTone(h) {
+    return h === "healthy" || h === "HEALTHY" ? "success" : h === "degraded" || h === "DEGRADED" || h === "recovering" ? "warning" : h === "stopped" ? "" : "danger";
+}
+
+function connTone(c) {
+    return c === "connected" ? "success" : c === "connecting" ? "warning" : "danger";
+}
+
+function accountsCard(accounts) {
+    if (!accounts) {
+        return `<div class="card"><div class="chart-head"><h4>${escapeHtml(t("ovAccountsOverview"))}</h4></div><div class="muted">${notAvailable()}</div></div>`;
+    }
+    const CAP = 8;
+    const shownAccounts = accounts.slice(0, CAP);
+    const rows = shownAccounts.map((a, i) => {
+        const s = a.summary || {};
+        const ident = a.identity || null;
+        const nm = accountDisplayName(a, i);
+        return `<tr>
+            <td><div style="display:flex;align-items:center;gap:10px;">${AstaBotAvatar.html(ident, { size: 32, label: nm })}<div style="min-width:0;"><div style="font-weight:700;">${escapeHtml(nm)}</div><div class="muted" style="font-family:var(--font-mono);">${escapeHtml(a.accountId)}</div></div></div></td>
+            <td><span class="pill ${connTone(s.connectionStatus)}"><span class="pdot"></span>${escapeHtml(connectionLabel(s.connectionStatus))}</span></td>
+            <td class="col-optional">${escapeHtml(processLabel(s.processStatus))}</td>
+            <td><span class="pill ${healthTone(s.health)}">${escapeHtml(healthLabel(s.health))}</span></td>
+            <td>${fmtRelative(a.lastSeenAt)}</td>
+        </tr>`;
+    }).join("");
+    // Fix #3 - the card silently sliced the list; say how many of how many.
+    const countLabel = accounts.length > CAP
+        ? String(t("ovShowingOf")).replace("{shown}", String(CAP)).replace("{total}", String(accounts.length))
+        : String(t("ovShowingAll")).replace("{total}", String(accounts.length));
+    return `<div class="card ov-accounts-card">
+        <div class="chart-head"><h4>${escapeHtml(t("ovAccountsOverview"))}</h4><a href="/accounts">${escapeHtml(t("ovViewAll"))}</a></div>
+        <div class="muted ov-count-line">${escapeHtml(countLabel)}</div>
+        ${accounts.length ? `<div class="table-wrap"><table class="ov-accounts-table">
+            <thead><tr><th>${escapeHtml(t("ovColAccount"))}</th><th>${escapeHtml(t("ovColConnection"))}</th><th class="col-optional">${escapeHtml(t("ovColProcess"))}</th><th>${escapeHtml(t("ovColHealth"))}</th><th>${escapeHtml(t("ovColLastSeen"))}</th></tr></thead>
+            <tbody>${rows}</tbody></table></div>` : `<div class="muted">${escapeHtml(t("ovNoAccounts"))}</div>`}
+    </div>`;
+}
+
+function pluginsCard(plugins) {
+    if (!plugins) {
+        return `<div class="card"><div class="chart-head"><h4>${escapeHtml(t("ovPluginStatus"))}</h4></div><div class="muted">${notAvailable()}</div></div>`;
+    }
+    const total = plugins.length;
+    const disabled = plugins.filter((p) => p.disabled).length;
+    const invalid = plugins.filter((p) => p.status === "invalid").length;
+    const withErrors = plugins.filter((p) => p.errorCount > 0);
+    const active = plugins.filter((p) => p.status === "active" && !p.disabled).length;
+    const pct = total ? (active / total) * 100 : 0;
+    return `<div class="card">
+        <div class="chart-head"><h4>${escapeHtml(t("ovPluginStatus"))}</h4><a href="/plugins">${escapeHtml(t("ovViewAll"))}</a></div>
+        <div class="value" style="font-size:26px;font-weight:700;">${fmtNum(active)} <span class="muted" style="font-size:13px;font-weight:500;">${escapeHtml(t("ovOf"))} ${fmtNum(total)}</span></div>
+        ${meterHtml(pct, pct >= 90 ? "success" : pct >= 60 ? "warning" : "danger")}
+        <div class="panel-list" style="margin-top:12px;">
+            <div class="panel-row"><span>${escapeHtml(t("ovPluginsDisabled"))}</span><strong>${fmtNum(disabled)}</strong></div>
+            <div class="panel-row"><span>${escapeHtml(t("ovPluginsInvalid"))}</span><strong>${fmtNum(invalid)}</strong></div>
+            <div class="panel-row"><span>${escapeHtml(t("ovPluginsWithErrors"))}</span><strong>${fmtNum(withErrors.length)}</strong></div>
+        </div>
+    </div>`;
+}
+
+function watchdogCard(health) {
+    if (!health) {
+        return `<div class="card"><div class="chart-head"><h4>${escapeHtml(t("ovWatchdog"))}</h4></div><div class="muted">${notAvailable()}</div></div>`;
+    }
+    const state = health.watchdogState || "disabled";
+    const tone = state === "HEALTHY" ? "success" : state === "DEGRADED" ? "warning" : state === "disabled" ? "" : "danger";
+    const subs = health.watchdogSubsystems && Object.keys(health.watchdogSubsystems).length
+        ? Object.entries(health.watchdogSubsystems).map(([name, s]) => `<div class="panel-row"><span class="grow">${escapeHtml(watchdogLabel(name))}</span><span class="pill ${healthTone(s.health)}">${escapeHtml(healthLabel(s.health))}</span></div>`).join("")
+        : "";
+    return `<div class="card">
+        <div class="chart-head"><h4>${escapeHtml(t("ovWatchdog"))}</h4><a href="/health">${escapeHtml(t("ovViewAll"))}</a></div>
+        <div style="margin-bottom:10px;"><span class="pill ${tone}"><span class="pdot"></span>${escapeHtml(watchdogStateLabel(state))}</span></div>
+        <div class="panel-list">${subs || `<div class="muted">${notAvailable()}</div>`}</div>
+    </div>`;
+}
+
+function errorsCard(adv, stats, health, plugins) {
+    const today = adv && adv.today ? adv.today.errors : null;
+    const week = adv && adv.weekly ? adv.weekly.errors : null;
+    const weekCmds = adv && adv.weekly ? adv.weekly.commands : null;
+    const rate = week != null && weekCmds ? (week / weekCmds) * 100 : null;
+    const topPlugins = ((adv && adv.errorsByPlugin) || []).slice(0, 4);
+    const last = health && health.lastImportantError;
+    return `<div class="card">
+        <div class="chart-head"><h4>${escapeHtml(t("ovErrorStats"))}</h4><a href="/statistics">${escapeHtml(t("ovViewAll"))}</a></div>
+        <div class="panel-list">
+            <div class="panel-row"><span>${escapeHtml(t("ovErrorsToday"))}</span><strong>${today == null ? notAvailable() : fmtNum(today)}</strong></div>
+            <div class="panel-row"><span>${escapeHtml(t("ovErrorsWeek"))}</span><strong>${week == null ? notAvailable() : fmtNum(week)}</strong></div>
+            <div class="panel-row"><span>${escapeHtml(t("ovErrorRate"))}</span><strong>${rate == null ? notAvailable() : rate.toFixed(1) + "%"}</strong></div>
+        </div>
+        <div class="label" style="margin-top:12px;">${escapeHtml(t("ovTopErrorPlugins"))}</div>
+        ${topPlugins.length ? `<div class="panel-list">${topPlugins.map((p) => `<div class="panel-row"><span class="grow">${escapeHtml(p.plugin)}</span><span class="pill danger">${fmtNum(p.count)}</span></div>`).join("")}</div>` : `<div class="muted" style="margin-top:6px;">${escapeHtml(t("ovNoErrors"))}</div>`}
+        ${last ? `<div class="error-text" style="margin-top:10px;">${escapeHtml(t("lastImportantErrorLabel"))}: ${fmtRelative(last.timestamp || last.at)}</div>` : ""}
+    </div>`;
+}
+
+async function render() {
+    const content = document.getElementById("content");
+    if (firstLoad) content.innerHTML = `<div class="grid">${Array.from({ length: 8 }).map(() => `<div class="skeleton skeleton-card"></div>`).join("")}</div>`;
+
+    let statusRes, statsRes, healthRes, alertsRes, advRes, notifRes, auditRes, recoveryRes, pluginsRes, accountsRes;
+    try {
+        [statusRes, statsRes, healthRes, alertsRes, advRes, notifRes, auditRes, recoveryRes, pluginsRes, accountsRes] = await Promise.all([
+            api("/api/status"),
+            api("/api/stats"),
+            api("/api/health").catch(() => ({ health: null })),
+            api("/api/alerts").catch(() => null),
+            api("/api/stats/advanced").catch(() => ({ stats: null })),
+            api("/api/notifications").catch(() => ({ items: [] })),
+            api("/api/audit").catch(() => ({ entries: [] })),
+            api("/api/recovery").catch(() => ({ entries: [] })),
+            api("/api/plugins").catch(() => null),
+            api("/api/accounts").catch(() => null),
+        ]);
+    } catch (e) {
+        if (firstLoad) withPreservedScroll(() => {
+            content.innerHTML = e.offline ? offlineState() : actionState(t("somethingWentWrong"), e.message, t("retry"), "ovRetryBtn");
+            const btn = document.getElementById("ovRetryBtn");
+            if (btn) btn.addEventListener("click", () => { firstLoad = true; render(); });
+        });
+        return;
+    } finally {
+        firstLoad = false;
+    }
+
+    const status = statusRes.status;
+    const stats = statsRes.stats;
+    const health = healthRes.health;
+    const alerts = alertsRes ? alertsRes.alerts || [] : null;
+    const adv = advRes.stats;
+    const plugins = pluginsRes ? pluginsRes.plugins || [] : null;
+    const accounts = accountsRes ? accountsRes.accounts || [] : null;
+
+    pushHistory(memHistory, status.memoryUsageBytes / 1024 / 1024);
+    const cpuPct = estimateCpuPercent(status.cpuUserMs);
+    if (cpuPct != null) pushHistory(cpuHistory, cpuPct);
+
+    const cpuLatest = cpuHistory.length ? cpuHistory[cpuHistory.length - 1] : null;
+    const cpuTone = cpuLatest == null ? "" : cpuLatest > 80 ? "danger" : cpuLatest > 50 ? "warning" : "success";
+    const memMb = status.memoryUsageBytes / 1024 / 1024;
+    const memTone = memMb > 1024 ? "danger" : memMb > 512 ? "warning" : "info";
+
+    const connected = accounts ? accounts.filter((a) => a.summary && a.summary.connectionStatus === "connected").length : null;
+    const connValue = accounts ? `${fmtNum(connected)} <span class="muted" style="font-size:14px;">${escapeHtml(t("ovOf"))} ${fmtNum(accounts.length)}</span>` : notAvailable();
+    const wd = health ? (health.watchdogState || "disabled") : null;
+
+    // Fix #3 - every card now says which scope its number belongs to, and the
+    // account-scoped ones name the account they describe.
+    const scopedId = status.accountId || getSelectedAccount() || "";
+    const scopedIndex = accounts ? accounts.findIndex((a) => a.accountId === scopedId) : -1;
+    const scopedName = accounts && scopedIndex >= 0 ? accountDisplayName(accounts[scopedIndex], scopedIndex) : (scopedId || notAvailable());
+    const scopePlatform = t("ovScopePlatform");
+
+    const cardsHtml = `
+        ${statCard(t("statBotStatus"), status.online ? t("online") : t("offline"), { icon: "overview", tone: status.online ? "success" : "danger", primary: true })}
+        ${statCard(t("ovActiveConnections"), connValue, { icon: "link", tone: accounts && connected === accounts.length && accounts.length ? "success" : "warning" })}
+        ${statCard(t("statUptime"), `<span data-uptime-live>${escapeHtml(fmtUptime(status.uptimeSeconds))}</span>`, { icon: "uptime", tone: "info" })}
+        ${statCard(t("ovWatchdog"), wd == null ? notAvailable() : escapeHtml(watchdogStateLabel(wd)), { icon: "health", tone: wd === "HEALTHY" ? "success" : wd === "DEGRADED" ? "warning" : wd == null || wd === "disabled" ? "" : "danger" })}
+        ${statCard(t("statMessages"), fmtNum(stats.totalMessages), { icon: "logs", tone: "info", sub: adv && adv.today ? `${escapeHtml(t("ovToday"))}: ${fmtNum(adv.today.messages)}` : "" })}
+        ${statCard(t("statCommands"), fmtNum(stats.totalCommands), { icon: "controls", tone: "success", sub: adv && adv.today ? `${escapeHtml(t("ovToday"))}: ${fmtNum(adv.today.commands)}` : "" })}
+        ${statCard(t("statErrors"), fmtNum(stats.totalErrors), { icon: "alerts", tone: stats.totalErrors ? "danger" : "success", sub: adv && adv.today ? `${escapeHtml(t("ovToday"))}: ${fmtNum(adv.today.errors)}` : "" })}
+        ${statCard(t("statPlugins"), plugins ? fmtNum(plugins.length) : fmtNum(status.pluginCount), { icon: "plugins", tone: "" })}
+    `;
+
+    const dailyUsage = (adv && adv.dailyUsage) || [];
+    const trendLabels = dailyUsage.map((d) => d.date.slice(5));
+    // Fix D - charts get the width they will actually be drawn at, so their
+    // axis labels are not scaled down to nothing on a phone.
+    const contentEl = document.getElementById("content");
+    const fullW = Math.max(260, Math.min(760, (contentEl ? contentEl.clientWidth : 760) - 56));
+    const wide = (window.innerWidth || 1200) >= 1180;
+    const bentoW = wide ? Math.round(fullW * 0.62) : fullW;
+    const commandsChart = AstaCharts.line({
+        width: bentoW,
+        labels: trendLabels,
+        series: [
+            { id: "cmd", name: t("legendCommands"), color: C.violet, data: dailyUsage.map((d) => d.commands) },
+            { id: "err", name: t("legendErrors"), color: C.danger, data: dailyUsage.map((d) => d.errors), area: false },
+        ],
+        height: 210,
+        emptyMessage: t("noCmdErrData"),
+    });
+    const messagesChart = AstaCharts.line({
+        width: bentoW,
+        labels: trendLabels,
+        series: [{ id: "msg", name: t("statMessages"), color: C.cyan, data: dailyUsage.map((d) => d.messages || 0) }],
+        height: 210,
+        emptyMessage: t("noMsgData"),
+    });
+    const pluginUsage = (adv && adv.mostUsedPlugins) || [];
+    const donutColors = [C.violet, C.cyan, C.success, C.warning, C.danger, C.violet2];
+    const pluginChart = AstaCharts.donut({
+        segments: pluginUsage.slice(0, 6).map((p, i) => ({ label: p.plugin, value: p.count, color: donutColors[i % donutColors.length] })),
+        height: 200,
+        centerValue: pluginUsage.reduce((s, p) => s + p.count, 0) || 0,
+        centerLabel: t("usesLabel"),
+        emptyMessage: t("noPluginUsageData"),
+    });
+    const topCommands = (stats.topCommands || []).slice(0, 5);
+    const memSpark = AstaCharts.sparkline(memHistory, { color: C.cyan, height: 46 });
+    const cpuSpark = AstaCharts.sparkline(cpuHistory, { color: C.warning, height: 46 });
+    const feedEvents = buildActivityFeed(notifRes.items, (auditRes.entries || []).slice(0, 6), (recoveryRes.entries || []).slice(0, 4));
+
+    const alertsHtml = alerts == null
+        ? `<div class="notif-item"><span class="muted">${notAvailable()}</span></div>`
+        : alerts.length
+            ? alerts.map((a) => `<div class="alert-item ${escapeHtml(a.level)}"><span><span class="badge ${escapeHtml(a.level)}">${escapeHtml(a.type)}</span> &nbsp; ${escapeHtml(a.message)}</span></div>`).join("")
+            : `<div class="notif-item"><span class="muted">${escapeHtml(t("ovNoAlerts"))}</span></div>`;
+
+    const html = `
+        <section class="hero">
+            <div class="brand-mark" style="width:64px;height:64px;border-radius:20px;position:relative;z-index:1;">${icon("logo")}</div>
+            <div class="hero-text">
+                <h1>${escapeHtml(t("ovSystemStatus"))}</h1>
+                <p>${escapeHtml(t("ovUpdatedAt"))}: ${escapeHtml(fmtClock(new Date()))}</p>
+            </div>
+            <div class="hero-actions">
+                <span class="pill ${status.online ? "success" : "danger"}"><span class="pdot"></span>${escapeHtml(status.online ? t("online") : t("offline"))}</span>
+                <span class="pill info" title="${escapeHtml(scopePlatform)}">${icon("link", "ic")}${escapeHtml(t("navAccounts"))} ${accounts ? `${fmtNum(connected)} / ${fmtNum(accounts.length)}` : escapeHtml(t("notAvailable"))}</span>
+                <span class="pill ${alerts == null ? "" : alerts.length ? "warning" : "success"}" title="${escapeHtml(t("secActiveAlerts"))}">${icon("alerts", "ic")}${alerts == null ? escapeHtml(t("ovAlertsUnknown")) : fmtNum(alerts.length)}</span>
+            </div>
+        </section>
+        <div class="grid grid-stats">${cardsHtml}</div>
+        <div class="ov-scope-note">${escapeHtml(String(t("ovScopeNote")).replace("{a}", scopedName))}</div>
+
+        <div class="bento" style="margin-top:20px;">
+            <div class="bento-main">
+                <div class="card chart-card">
+                    <div class="chart-head"><h4>${escapeHtml(t("chartMessagesTitle"))}</h4><span class="muted">${adv && adv.weekly ? `${escapeHtml(t("ovWeek"))}: ${fmtNum(adv.weekly.messages)}` : notAvailable()}</span></div>
+                    ${messagesChart}
+                </div>
+                <div class="card chart-card">
+                    <div class="chart-head"><h4>${escapeHtml(t("chartCmdErrTitle"))}</h4>
+                        <div class="chart-legend"><span><span class="dot" style="background:${C.violet}"></span>${escapeHtml(t("legendCommands"))}</span><span><span class="dot" style="background:${C.danger}"></span>${escapeHtml(t("legendErrors"))}</span></div>
+                    </div>
+                    ${commandsChart}
+                </div>
+            </div>
+            <div class="bento-side">
+                ${accountsCard(accounts)}
+                <div class="card">
+                    <div class="chart-head"><h4>${escapeHtml(t("secActiveAlerts"))}</h4><a href="/alerts">${escapeHtml(t("ovViewAll"))}</a></div>
+                    <div class="feed" style="border:0;box-shadow:none;background:transparent;">${alertsHtml}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid cols-3" style="margin-top:20px;">
+            ${pluginsCard(plugins)}
+            ${watchdogCard(health)}
+            ${errorsCard(adv, stats, health, plugins)}
+        </div>
+
+        <div class="grid cols-2" style="margin-top:4px;">
+            <div class="card chart-card">
+                <div class="chart-head"><h4>${escapeHtml(t("ovTopCommands"))}</h4></div>
+                ${topCommands.length ? AstaCharts.bar({ width: wide ? Math.round(fullW * 0.46) : fullW, labels: topCommands.map((c) => c.command), series: [{ name: t("statCommands"), color: C.violet, data: topCommands.map((c) => c.count) }], horizontal: true, height: 220 }) : AstaCharts.emptyState(t("noCmdErrData"))}
+            </div>
+            <div class="card chart-card">
+                <div class="chart-head"><h4>${escapeHtml(t("chartPluginUsageTitle"))}</h4><span class="muted">${escapeHtml(t("topLabel"))} ${Math.min(pluginUsage.length, 6)}</span></div>
+                ${pluginChart}
+                ${pluginUsage.length ? `<div class="chart-legend">${pluginUsage.slice(0, 6).map((p, i) => `<span><span class="dot" style="background:${donutColors[i % donutColors.length]}"></span>${escapeHtml(p.plugin)}</span>`).join("")}</div>` : ""}
+            </div>
+        </div>
+
+        <div class="grid cols-2">
+            <div class="card chart-card">
+                <div class="chart-head"><h4>${escapeHtml(t("ovResources"))}</h4><span class="muted">${escapeHtml(t("sampledSession"))}</span></div>
+                <div class="label">${escapeHtml(t("ovMemory"))}: ${escapeHtml(fmtBytes(status.memoryUsageBytes))}</div>
+                ${memSpark}
+                <div class="label" style="margin-top:8px;">${escapeHtml(t("ovCpu"))}: ${cpuLatest == null ? notAvailable() : cpuLatest.toFixed(1) + "%"}</div>
+                ${cpuSpark}
+            </div>
+            <div>
+                <div class="section-title" style="margin-top:0;"><h3>${escapeHtml(t("secActivityFeed"))}</h3><span class="hint">${escapeHtml(t("activityFeedHint"))}</span></div>
+                <div class="feed">
+                    ${feedEvents.length ? feedEvents.map((e) => feedItem(e.tone, e.icon, e.text, e.t)).join("") : `<div class="notif-item"><span class="muted">${escapeHtml(t("noRecentActivity"))}</span></div>`}
+                </div>
+            </div>
+        </div>
+    `;
+    withPreservedScroll(() => { content.innerHTML = html; });
+}
+
+(async () => {
+    await requireAuth();
+    renderShell("/", t("overview"));
+    await render();
+    pollTimer = pollWhileVisible(render, 15000);
+})();
+</script>
+</body>
+</html>

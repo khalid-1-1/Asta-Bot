@@ -1,0 +1,38 @@
+# deploy/Caddyfile.example
+# -----------------------------------------------------------------------
+# Stage 7-8 FINAL - reverse proxy in front of the central dashboard.
+# Copy to /etc/caddy/Caddyfile (or import it) and replace the domain.
+# Caddy handles HTTPS (Let's Encrypt) automatically - no manual certs.
+#
+#   sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
+#   # edit the domain below
+#   sudo systemctl reload caddy
+#
+# Stage 7-8.1 architecture:  HTTPS -> Caddy -> ONE Central Dashboard -> Supervisor -> Workers.
+# There is exactly ONE upstream below. Workers do not run a Dashboard and have
+# no HTTP port, so adding/removing accounts never changes this file - accounts
+# are selected inside the Dashboard (?account=<id>), not by port.
+#
+# The dashboard itself keeps listening only on 127.0.0.1:$DASHBOARD_PORT
+# (see .env: DASHBOARD_HOST=127.0.0.1) - it is never exposed directly to
+# the internet. Only Caddy is reachable on 443, per Stage 7-8 §11/§12.
+
+your-domain.example.com {
+    encode gzip
+
+    reverse_proxy 127.0.0.1:8787 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+
+    # Do not let the proxy layer itself leak internal errors.
+    handle_errors {
+        respond "Something went wrong." 500
+    }
+
+    log {
+        output file /var/log/caddy/asta-bot-access.log
+        format json
+    }
+}

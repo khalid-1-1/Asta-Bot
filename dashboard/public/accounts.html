@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Dashboard - Accounts</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script>
+window.AstaI18n.extend("ar", { acctsFltAll: "كل الحسابات", acctsFltOnline: "المتصلة", acctsFltOffline: "المنقطعة", acctsFltSystem: "الحساب الأساسي", acctsFltUsers: "حسابات المستخدمين", acctsSortName: "ترتيب بالاسم", acctsSortStatus: "ترتيب بالحالة", acctsSortId: "ترتيب بالمعرف" });
+window.AstaI18n.extend("en", { acctsFltAll: "All accounts", acctsFltOnline: "Online", acctsFltOffline: "Offline", acctsFltSystem: "System account", acctsFltUsers: "User accounts", acctsSortName: "Sort by name", acctsSortStatus: "Sort by status", acctsSortId: "Sort by id" });
+</script>
+<script>
+window.AstaI18n.extend("ar", { acctsManagerLabel: "المدير المسؤول", acctsBtnIdentity: "الهوية", acctsIdentityPrompt: "اسم البوت الجديد (فاضي = الاسم الافتراضي)", acctsIdentitySaved: "تم حفظ هوية البوت", acctsSearch: "ابحث باسم المستخدم أو اسم الحساب…", acctsNoResults: "مفيش حسابات مطابقة للبحث.", acctsCurrent: "الحالي", acctsSummaryTitle: "ملخص الحسابات", acctsScopePlatform: "كل الحسابات اللي تقدر تشوفها", acctsNoIdentityHint: "من غير اسم — الاسم المعروض مقترح من بيانات الحساب." });
+window.AstaI18n.extend("en", { acctsManagerLabel: "Manager", acctsBtnIdentity: "Identity", acctsIdentityPrompt: "New bot name (empty = default name)", acctsIdentitySaved: "Bot identity saved", acctsSearch: "Search by username or account name…", acctsNoResults: "No accounts match your search.", acctsCurrent: "Current", acctsSummaryTitle: "Accounts summary", acctsScopePlatform: "Every account you can see", acctsNoIdentityHint: "No name set - the label shown is derived from the account." });
+
+let allAccounts = [];
+let pollTimer = null;
+let canManage = false;
+let isPrimaryDeveloper = false;
+// Fix #1 - the poll used to swallow every error, so a Supervisor outage left
+// the last numbers on screen looking live. These two track whether what is on
+// screen is current.
+let lastSuccessAt = null;
+let isStale = false;
+
+const STATUS_LABEL_KEY = {
+    offline: "acctsStatusOffline",
+    starting: "acctsStatusStarting",
+    pairing: "acctsStatusPairing",
+    connecting: "acctsStatusConnecting",
+    connected: "acctsStatusConnected",
+    reconnecting: "acctsStatusReconnecting",
+    stopping: "acctsStatusStopping",
+    failed: "acctsStatusFailed",
+    logged_out: "acctsStatusLoggedOut",
+};
+
+function statusBadge(status) {
+    const s = status || "offline";
+    const cls = { connected: "success", failed: "danger", logged_out: "disabled" }[s] || s;
+    return `<span class="badge ${cls}">${escapeHtml(t(STATUS_LABEL_KEY[s] || s))}</span>`;
+}
+
+function isUp(acc) {
+    return Boolean(acc && acc.summary && acc.summary.connectionStatus === "connected");
+}
+
+/** Actions shown on the card face - one operational action, nothing destructive. */
+function faceAction(acc) {
+    const status = (acc.worker || {}).status || "offline";
+    if (canManage && ["offline", "failed", "logged_out"].includes(status)) return { action: "start", label: t("acctsBtnStart"), kind: "primary" };
+    if (canManage && ["connected", "connecting", "reconnecting", "pairing", "starting"].includes(status)) return { action: "stop", label: t("acctsBtnStop"), kind: "secondary" };
+    return { action: "open", label: t("acctsBtnOpen"), kind: "secondary" };
+}
+
+/** Everything secondary or destructive lives in the per-card menu, حذف last. */
+function menuItems(acc) {
+    const status = (acc.worker || {}).status || "offline";
+    const items = [];
+    items.push({ action: "open", label: t("acctsBtnOpen") });
+    if (canManage) {
+        if (status !== "stopping") items.push({ action: "restart", label: t("acctsBtnRestart") });
+        if (acc.worker && acc.worker.pairing && acc.worker.pairing.state === "waiting") items.push({ action: "pair", label: t("acctsBtnPair") });
+        if (acc.worker && acc.worker.pairing && acc.worker.pairing.state === "pairing") items.push({ action: "show-pairing", label: t("acctsBtnPair") });
+        items.push({ action: "settings", label: t("acctsBtnSettings") });
+        if (acc.accountId !== "default") items.push({ action: "identity", label: t("acctsBtnIdentity") });
+        if (isPrimaryDeveloper) items.push({ action: "clear-session", label: t("acctsBtnClearSession") });
+        items.push({ action: "delete", label: t("acctsBtnDelete"), danger: true, separated: true });
+    }
+    return items;
+}
+
+function actionsKey(acc) {
+    return [faceAction(acc).action, ...menuItems(acc).map((i) => i.action)].join(",");
+}
+
+function actionsHtml(acc) {
+    const face = faceAction(acc);
+    const items = menuItems(acc);
+    const menu = items.length
+        ? `<div class="acct-menu">
+            <button class="icon-btn acct-menu-btn" type="button" data-menu-toggle="1" aria-haspopup="menu" aria-expanded="false" title="${escapeHtml(t("acctsMenu"))}" aria-label="${escapeHtml(t("acctsMenu"))}">${icon("menu")}</button>
+            <div class="acct-menu-list" role="menu">
+                ${items.map((i) => `<button type="button" role="menuitem" class="${i.danger ? "danger-text" : ""}${i.separated ? " separated" : ""}" data-action="${escapeHtml(i.action)}">${escapeHtml(i.label)}</button>`).join("")}
+            </div>
+        </div>`
+        : "";
+    return `<button class="${face.kind}" type="button" data-action="${escapeHtml(face.action)}">${escapeHtml(face.label)}</button>${menu}`;
+}
+
+function identityKey(acc) {
+    const ident = acc.identity || null;
+    return ident ? `${ident.name || ""}|${ident.colorHex || ""}|${ident.avatarUrl || ""}` : "";
+}
+
+function cardShell(acc, index) {
+    const w = acc.worker || {};
+    const status = w.status || "offline";
+    const isCurrent = acc.accountId === getSelectedAccount();
+    const sum = acc.summary || {};
+    const ident = acc.identity || null;
+    const displayName = accountDisplayName(acc, index);
+    const phone = w.pairing && w.pairing.phoneNumberMasked ? w.pairing.phoneNumberMasked : "-";
+    return `
+    <div class="card account-card accent-edge" data-account-id="${escapeHtml(acc.accountId)}" style="--bot-color:${escapeHtml((ident && ident.colorHex) || "#3B82F6")}">
+        <div class="acct-top">
+            <span class="acct-avatar">${AstaBotAvatar.html(ident, { size: 52, label: displayName })}</span>
+            <div class="acct-title">
+                <div class="acct-name"><span data-f="name">${escapeHtml(displayName)}</span>${isCurrent ? ` <span class="badge info" data-f="current">${escapeHtml(t("acctsCurrent"))}</span>` : ""}</div>
+                <div class="acct-id" data-f="id">${escapeHtml(acc.accountId)}</div>
+            </div>
+            <span class="acct-status" data-f="status">${statusBadge(status)}</span>
+        </div>
+        <div class="acct-meta">
+            <div>${escapeHtml(t("acctsOwnerLabel"))}: <span data-f="owner">${acc.owner ? escapeHtml(acc.owner.username) : `<span class="muted">${escapeHtml(t("acctsNoOwner"))}</span>`}</span></div>
+            <div>${escapeHtml(t("acctsPhoneLabel"))}: <span dir="ltr" data-f="phone">${escapeHtml(phone)}</span></div>
+            <div>${escapeHtml(t("acctsLastSeenLabel"))}: <span data-f="lastseen">${fmtRelative(acc.lastSeenAt)}</span></div>
+        </div>
+        <details class="acct-more">
+            <summary>${escapeHtml(t("acctsMoreDetails"))}</summary>
+            <div class="acct-meta">
+                <div>${escapeHtml(t("acctsManagerLabel"))}: <span data-f="manager">${acc.manager && acc.manager.username ? escapeHtml(acc.manager.username) : `<span class="muted">-</span>`}</span></div>
+                <div>${escapeHtml(t("acctsCreatedLabel"))}: <span data-f="created">${fmtRelative(acc.createdAt)}</span></div>
+                <div>${escapeHtml(t("acctsLastConnectedLabel"))}: <span data-f="lastconn">${fmtRelative(acc.lastConnectedAt)}</span></div>
+                <div>${escapeHtml(t("acctsRestartsLabel"))}: <span data-f="restarts">${escapeHtml(String(w.restartCount ?? 0))}</span></div>
+                <div>${escapeHtml(t("acctsReconnectsLabel"))}: <span data-f="reconnects">${escapeHtml(String(w.reconnectsInWindow ?? 0))}</span></div>
+                <div>${escapeHtml(t("acctsProcessLabel"))}: <span data-f="process">${escapeHtml(processLabel(sum.processStatus))} · ${escapeHtml(t("acctsConnLabel"))}: ${escapeHtml(connectionLabel(sum.connectionStatus))}</span></div>
+                <div>${escapeHtml(t("acctsHealthLabel"))}: <span data-f="health">${escapeHtml(healthLabel(sum.health))}</span></div>
+            </div>
+        </details>
+        <div class="acct-actions" data-f="actions">${actionsHtml(acc)}</div>
+    </div>`;
+}
+
+/**
+ * Fix #2 - the grid is patched, never rebuilt, so an open details panel, the
+ * scroll position and any focused control survive the 5s poll.
+ */
+function patchCard(el, acc, index) {
+    const w = acc.worker || {};
+    const sum = acc.summary || {};
+    const ident = acc.identity || null;
+    const displayName = accountDisplayName(acc, index);
+    const set = (name, value) => {
+        const node = el.querySelector(`[data-f="${name}"]`);
+        if (node && node.innerHTML !== value) node.innerHTML = value;
+    };
+    if (el.getAttribute("data-ident") !== identityKey(acc)) {
+        el.setAttribute("data-ident", identityKey(acc));
+        const avatar = el.querySelector(".acct-avatar");
+        if (avatar) avatar.innerHTML = AstaBotAvatar.html(ident, { size: 52, label: displayName });
+        el.style.setProperty("--bot-color", (ident && ident.colorHex) || "#3B82F6");
+    }
+    set("name", escapeHtml(displayName));
+    set("id", escapeHtml(acc.accountId));
+    set("status", statusBadge(w.status || "offline"));
+    set("owner", acc.owner ? escapeHtml(acc.owner.username) : `<span class="muted">${escapeHtml(t("acctsNoOwner"))}</span>`);
+    set("phone", escapeHtml(w.pairing && w.pairing.phoneNumberMasked ? w.pairing.phoneNumberMasked : "-"));
+    set("lastseen", fmtRelative(acc.lastSeenAt));
+    set("manager", acc.manager && acc.manager.username ? escapeHtml(acc.manager.username) : `<span class="muted">-</span>`);
+    set("created", fmtRelative(acc.createdAt));
+    set("lastconn", fmtRelative(acc.lastConnectedAt));
+    set("restarts", escapeHtml(String(w.restartCount ?? 0)));
+    set("reconnects", escapeHtml(String(w.reconnectsInWindow ?? 0)));
+    set("process", `${escapeHtml(processLabel(sum.processStatus))} · ${escapeHtml(t("acctsConnLabel"))}: ${escapeHtml(connectionLabel(sum.connectionStatus))}`);
+    set("health", escapeHtml(healthLabel(sum.health)));
+    const key = actionsKey(acc);
+    if (el.getAttribute("data-actions") !== key) {
+        el.setAttribute("data-actions", key);
+        set("actions", actionsHtml(acc));
+    }
+}
+
+function filteredAccounts() {
+    const input = document.getElementById("acctSearch");
+    const needle = (input ? input.value : "").trim().toLowerCase();
+    const statusSel = document.getElementById("acctFilter");
+    const sortSel = document.getElementById("acctSort");
+    const filter = statusSel ? statusSel.value : "all";
+    const sortBy = sortSel ? sortSel.value : "name";
+    const label = (a) => String(accountDisplayName(a, allAccounts.indexOf(a)));
+    let shown = needle
+        ? allAccounts.filter((a) => [a.accountId, accountDisplayName(a, allAccounts.indexOf(a)), a.owner && a.owner.username].some((v) => String(v || "").toLowerCase().includes(needle)))
+        : allAccounts.slice();
+    if (filter === "online") shown = shown.filter(isUp);
+    else if (filter === "offline") shown = shown.filter((a) => !isUp(a));
+    else if (filter === "system") shown = shown.filter((a) => !a.ownerUserId && !(a.owner && a.owner.username));
+    else if (filter === "users") shown = shown.filter((a) => a.ownerUserId || (a.owner && a.owner.username));
+    shown.sort((x, y) => sortBy === "status" ? Number(isUp(y)) - Number(isUp(x)) || label(x).localeCompare(label(y)) : sortBy === "id" ? String(x.accountId).localeCompare(String(y.accountId)) : label(x).localeCompare(label(y)));
+    return { shown, needle, filter };
+}
+
+function renderGrid() {
+    const grid = document.getElementById("accountsGrid");
+    if (!grid) return;
+    if (!allAccounts.length) {
+        grid.innerHTML = emptyState(t("acctsNoAccounts"));
+        return;
+    }
+    const { shown, needle, filter } = filteredAccounts();
+    const counter = document.getElementById("acctSearchCount");
+    if (counter) counter.textContent = (needle || filter !== "all") ? `${shown.length} / ${allAccounts.length}` : "";
+    const emptyBox = grid.querySelector(".state-box");
+    if (!shown.length) {
+        if (emptyBox) emptyBox.outerHTML = emptyState(t("acctsNoResults"));
+        else grid.innerHTML = emptyState(t("acctsNoResults"));
+        return;
+    }
+    if (emptyBox) emptyBox.remove();
+
+    const wanted = new Set(shown.map((a) => a.accountId));
+    for (const el of Array.from(grid.children)) {
+        const id = el.getAttribute && el.getAttribute("data-account-id");
+        if (!id || !wanted.has(id)) el.remove();
+    }
+    shown.forEach((acc, index) => {
+        let el = grid.querySelector(`[data-account-id="${CSS.escape(acc.accountId)}"]`);
+        if (!el) {
+            const holder = document.createElement("div");
+            holder.innerHTML = cardShell(acc, allAccounts.indexOf(acc));
+            el = holder.firstElementChild;
+            el.setAttribute("data-ident", identityKey(acc));
+            el.setAttribute("data-actions", actionsKey(acc));
+            grid.appendChild(el);
+        } else {
+            patchCard(el, acc, allAccounts.indexOf(acc));
+        }
+        // keep the DOM order matching the current sort/filter
+        const atIndex = Array.prototype.indexOf.call(grid.children, el);
+        if (atIndex !== index) grid.insertBefore(el, grid.children[index] || null);
+    });
+    updateSummary();
+}
+
+function updateSummary() {
+    const el = document.getElementById("acctsSummary");
+    if (!el) return;
+    const connected = allAccounts.filter(isUp).length;
+    const pairing = allAccounts.filter((a) => {
+        const s = (a.worker || {}).status;
+        return s === "pairing" || s === "connecting";
+    }).length;
+    el.textContent = String(t("acctsSummaryLine"))
+        .replace("{connected}", String(connected))
+        .replace("{pairing}", String(pairing))
+        .replace("{total}", String(allAccounts.length));
+}
+
+/** Fix #1 - a failed poll is visible, and old numbers stop looking current. */
+function setStale(stale) {
+    isStale = stale;
+    const banner = document.getElementById("acctsStale");
+    const grid = document.getElementById("accountsGrid");
+    const asOf = document.getElementById("acctsAsOf");
+    if (grid) grid.classList.toggle("is-stale", stale);
+    if (banner) {
+        banner.hidden = !stale;
+        const asof = banner.querySelector("[data-f='asof']");
+        if (asof) asof.textContent = lastSuccessAt ? String(t("acctsStaleAsOf")).replace("{time}", fmtClock(new Date(lastSuccessAt))) : "";
+    }
+    if (asOf) {
+        asOf.textContent = lastSuccessAt ? String(t("acctsStaleAsOf")).replace("{time}", fmtClock(new Date(lastSuccessAt))) : "";
+        asOf.classList.toggle("stale-text", stale);
+    }
+}
+
+async function loadAccounts() {
+    const { accounts } = await api("/api/accounts");
+    allAccounts = accounts || [];
+    lastSuccessAt = Date.now();
+    if (isStale) setStale(false);
+    withPreservedScroll(renderGrid);
+    setStale(false);
+}
+
+/** Called by the 5s poll: keeps the page honest about failures instead of hiding them. */
+async function refreshAccounts() {
+    try {
+        await loadAccounts();
+    } catch (e) {
+        if (e && e.message === "Unauthorized") return;
+        setStale(true);
+    }
+}
+
+async function handleAction(action, id, btn) {
+    if (action === "open") {
+        selectAccount(id, "/");
+        return;
+    }
+    if (action === "identity") {
+        const acc = allAccounts.find((a) => a.accountId === id);
+        if (acc && !acc.owner) { location.href = "/dev-center"; return; }
+        const name = await promptDialog({ title: t("acctsBtnIdentity"), label: t("acctsIdentityPrompt"), value: (acc && acc.identity && acc.identity.name) || "" });
+        if (name === null || name === undefined) return;
+        try {
+            await api(`/api/accounts/${encodeURIComponent(id)}/identity`, { method: "PUT", body: { name: name.trim() || null } });
+            toast(t("acctsIdentitySaved"), "success");
+            await refreshAccounts();
+        } catch (e) { toast(e.message, "error"); }
+        return;
+    }
+    if (action === "delete") {
+        if (!(await confirmDialog({ message: t("acctsConfirmDelete"), danger: true }))) return;
+    }
+    if (action === "clear-session") {
+        if (!(await confirmDialog({ message: t("acctsConfirmClearSession"), danger: true }))) return;
+    }
+    if (action === "pair" || action === "show-pairing") {
+        openPairingModal(id);
+        return;
+    }
+    if (action === "settings") {
+        openSettingsModal(id);
+        return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+        const url = action === "delete"
+            ? `/api/accounts/${encodeURIComponent(id)}`
+            : `/api/accounts/${encodeURIComponent(id)}/${action}`;
+        await api(url, { method: action === "delete" ? "DELETE" : "POST" });
+        await refreshAccounts();
+    } catch (e) {
+        toast(e.message, "error");
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function createAccount() {
+    const btn = document.getElementById("addAccountBtn");
+    btn.disabled = true;
+    btn.textContent = t("acctsCreating");
+    try {
+        await api("/api/accounts", { method: "POST", body: {} });
+        await refreshAccounts();
+    } catch (e) {
+        toast(e.message, "error");
+    } finally {
+        btn.disabled = false;
+        btn.textContent = t("acctsAddAccount");
+    }
+}
+
+let pairingPollTimer = null;
+let pairingAccountId = null;
+let lastPairingRenderKey = null;
+
+function closePairingModal() {
+    if (pairingPollTimer) clearInterval(pairingPollTimer);
+    pairingPollTimer = null;
+    pairingAccountId = null;
+    lastPairingRenderKey = null;
+    document.getElementById("pairingModal").classList.remove("show");
+}
+
+async function refreshPairingModal() {
+    if (!pairingAccountId) return;
+    let pairing;
+    try {
+        ({ pairing } = await api(`/api/accounts/${encodeURIComponent(pairingAccountId)}/qr`));
+    } catch (e) {
+        return;
+    }
+
+    const renderKey = `${pairing.state}:${pairing.code || ""}:${pairing.error || ""}`;
+    if (renderKey === lastPairingRenderKey) return;
+    lastPairingRenderKey = renderKey;
+
+    const body = document.getElementById("pairingModalBody");
+    if (pairing.state === "waiting") {
+        body.innerHTML = `
+            <p class="muted">${escapeHtml(t("acctsPairWaiting"))}</p>
+            <input type="text" id="pairPhoneInput" placeholder="${escapeHtml(t("acctsPairPhonePlaceholder"))}" autocomplete="off">
+            <input type="text" id="pairCodeInput" placeholder="${escapeHtml(t("acctsPairCodePlaceholder"))}" maxlength="8" autocomplete="off">
+            <input type="text" id="pairSecInput" dir="ltr" placeholder="${escapeHtml(t("acctsPairSecPlaceholder"))}" maxlength="20" autocomplete="off" spellcheck="false">
+            <button class="primary" id="pairSubmitBtn">${escapeHtml(t("acctsPairSubmit"))}</button>`;
+        document.getElementById("pairSubmitBtn").addEventListener("click", submitPairing);
+    } else if (pairing.state === "pairing" && pairing.code) {
+        body.innerHTML = `
+            <div class="pairing-code">${escapeHtml(pairing.code)}</div>
+            <p class="muted">${escapeHtml(pairing.phoneNumberMasked || "")}</p>`;
+    } else if (pairing.state === "failed") {
+        body.innerHTML = `<p class="error-text">${escapeHtml(t("acctsPairFailed"))}: ${escapeHtml(pairing.error || "")}</p>`;
+    } else if (pairing.state === "connected") {
+        body.innerHTML = `<p>${escapeHtml(t("acctsStatusConnected"))} ✅</p>`;
+        closePairingModal();
+        await refreshAccounts();
+    } else {
+        body.innerHTML = `<p class="muted">${escapeHtml(t("loading"))}</p>`;
+    }
+}
+
+async function submitPairing() {
+    const phoneNumber = document.getElementById("pairPhoneInput").value.trim();
+    const code = document.getElementById("pairCodeInput").value.trim();
+    const securityCode = document.getElementById("pairSecInput").value.trim();
+    if (!phoneNumber) return;
+    const btn = document.getElementById("pairSubmitBtn");
+    btn.disabled = true;
+    try {
+        await api(`/api/accounts/${encodeURIComponent(pairingAccountId)}/pair`, { method: "POST", body: { phoneNumber, code: code || undefined, securityCode: securityCode || undefined } });
+
+        lastPairingRenderKey = null;
+        await refreshPairingModal();
+    } catch (e) {
+        toast(e.message, "error");
+        btn.disabled = false;
+    }
+}
+
+function openPairingModal(id) {
+    pairingAccountId = id;
+    lastPairingRenderKey = null;
+    document.getElementById("pairingModal").classList.add("show");
+    refreshPairingModal();
+    pairingPollTimer = setInterval(refreshPairingModal, 3000);
+}
+
+const MODE_LABEL_KEY = { public: "acctsModePublic", elite: "acctsModeElite", owner: "acctsModeOwner", developer: "acctsModeDeveloper" };
+let settingsAccountId = null;
+
+function closeSettingsModal() {
+    settingsAccountId = null;
+    document.getElementById("settingsModal").classList.remove("show");
+}
+
+async function openSettingsModal(id) {
+    settingsAccountId = id;
+    const body = document.getElementById("settingsModalBody");
+    body.innerHTML = `<p class="muted">${escapeHtml(t("loading"))}</p>`;
+    document.getElementById("settingsModal").classList.add("show");
+    try {
+        const { settings, options } = await api(`/api/accounts/${encodeURIComponent(id)}/settings`);
+        if (settingsAccountId !== id) return;
+        body.innerHTML = `
+            <div style="margin-bottom:12px;">
+                <label class="field-label" for="setPrefix">${escapeHtml(t("acctsSettingsPrefix"))}</label>
+                <input type="text" id="setPrefix" value="${escapeHtml(settings.prefix)}" maxlength="3" dir="ltr" autocomplete="off">
+            </div>
+            <div style="margin-bottom:12px;">
+                <label class="field-label" for="setMode">${escapeHtml(t("acctsSettingsMode"))}</label>
+                <select id="setMode">${options.modes.map((m) => `<option value="${m}" ${settings.mode === m ? "selected" : ""}>${escapeHtml(t(MODE_LABEL_KEY[m] || m))}</option>`).join("")}</select>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label class="field-label" for="setBot">${escapeHtml(t("acctsSettingsBotState"))}</label>
+                <select id="setBot">
+                    <option value="on" ${settings.bot === "on" ? "selected" : ""}>${escapeHtml(t("acctsSettingsBotOn"))}</option>
+                    <option value="off" ${settings.bot === "off" ? "selected" : ""}>${escapeHtml(t("acctsSettingsBotOff"))}</option>
+                </select>
+            </div>
+            <div class="error-text" id="settingsError"></div>
+            <div class="toolbar">
+                <button class="primary" id="settingsSaveBtn">${escapeHtml(t("acctsSettingsSave"))}</button>
+                <button class="secondary" id="settingsCancelBtn">${escapeHtml(t("cancel"))}</button>
+            </div>`;
+        document.getElementById("settingsCancelBtn").addEventListener("click", closeSettingsModal);
+        document.getElementById("settingsSaveBtn").addEventListener("click", () => saveAccountSettings(id));
+    } catch (e) {
+        body.innerHTML = `<p class="error-text">${escapeHtml(e.message)}</p><button class="secondary" id="settingsCancelBtn">${escapeHtml(t("cancel"))}</button>`;
+        document.getElementById("settingsCancelBtn").addEventListener("click", closeSettingsModal);
+    }
+}
+
+async function saveAccountSettings(id) {
+    const btn = document.getElementById("settingsSaveBtn");
+    const errEl = document.getElementById("settingsError");
+    errEl.textContent = "";
+    btn.disabled = true;
+    try {
+        await api(`/api/accounts/${encodeURIComponent(id)}/settings`, {
+            method: "PUT",
+            body: {
+                prefix: document.getElementById("setPrefix").value,
+                mode: document.getElementById("setMode").value,
+                bot: document.getElementById("setBot").value,
+            },
+        });
+        closeSettingsModal();
+        await refreshAccounts();
+    } catch (e) {
+        errEl.textContent = e.message;
+        btn.disabled = false;
+    }
+}
+
+/**
+ * A card's overflow menu opens downward. On a phone the last card sits near the
+ * bottom of the screen, so flip the list above the button when there is no room
+ * below it. Measured after the list is shown, since display:none has no box.
+ */
+function positionCardMenu(menu) {
+    const list = menu.querySelector(".acct-menu-list");
+    if (!list) return;
+    menu.classList.remove("up");
+    const rect = list.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    if (spaceBelow < 12 && rect.top > 12) menu.classList.add("up");
+}
+
+function closeAllCardMenus(except) {
+    document.querySelectorAll(".acct-menu.open").forEach((m) => {
+        if (m !== except) {
+            m.classList.remove("open");
+            const btn = m.querySelector("[data-menu-toggle]");
+            if (btn) btn.setAttribute("aria-expanded", "false");
+        }
+    });
+}
+
+async function render() {
+    canManage = can("accounts.manage");
+    isPrimaryDeveloper = Boolean(CURRENT_IS_PRIMARY_OWNER);
+    const content = document.getElementById("content");
+    content.innerHTML = loadingState(t("loadingAccounts") || t("loading"));
+
+    try {
+        await loadAccounts();
+    } catch (e) {
+        content.innerHTML = e.offline ? offlineState() : errorState(e.message);
+        return;
+    }
+
+    content.innerHTML = `
+      <div class="accts-head">
+        <div class="accts-summary-box">
+          <div class="accts-summary-label">${escapeHtml(t("acctsSummaryTitle"))} <span class="muted">· ${escapeHtml(t("acctsScopePlatform"))}</span></div>
+          <div class="accts-summary" id="acctsSummary"></div>
+        </div>
+        <span class="muted accts-asof" id="acctsAsOf"></span>
+      </div>
+      <div class="stale-banner" id="acctsStale" role="status" aria-live="polite" hidden>
+        ${icon("alerts", "ic")}
+        <div class="stale-text-wrap">
+          <div class="stale-title">${escapeHtml(t("acctsStaleBanner"))}</div>
+          <div class="muted" data-f="asof"></div>
+        </div>
+        <button class="secondary" id="acctsStaleRetry" type="button">${escapeHtml(t("acctsStaleRetry"))}</button>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="acctSearch" placeholder="${escapeHtml(t("acctsSearch"))}" autocomplete="off" style="flex:1;min-width:200px;max-width:380px;">
+        <select id="acctFilter" aria-label="filter"><option value="all">${escapeHtml(t("acctsFltAll"))}</option><option value="online">${escapeHtml(t("acctsFltOnline"))}</option><option value="offline">${escapeHtml(t("acctsFltOffline"))}</option><option value="system">${escapeHtml(t("acctsFltSystem"))}</option><option value="users">${escapeHtml(t("acctsFltUsers"))}</option></select>
+        <select id="acctSort" aria-label="sort"><option value="name">${escapeHtml(t("acctsSortName"))}</option><option value="status">${escapeHtml(t("acctsSortStatus"))}</option><option value="id">${escapeHtml(t("acctsSortId"))}</option></select>
+        <span class="muted" id="acctSearchCount"></span>
+        <span class="muted accts-note">${escapeHtml(t("acctsNoteNoQr"))}</span>
+        ${canManage ? `<button class="primary" id="addAccountBtn" style="margin-inline-start:auto">${escapeHtml(t("acctsAddAccount"))}</button>` : ""}
+      </div>
+      <div class="accounts-grid" id="accountsGrid"></div>
+
+      <div class="modal-overlay" id="pairingModal">
+        <div class="modal-box">
+          <h3>${escapeHtml(t("acctsPairTitle"))}</h3>
+          <div id="pairingModalBody"></div>
+          <button class="secondary" id="pairingCloseBtn">${escapeHtml(t("acctsPairClose"))}</button>
+        </div>
+      </div>
+
+      <div class="modal-overlay" id="settingsModal">
+        <div class="modal-box">
+          <h3>${escapeHtml(t("acctsSettingsTitle"))}</h3>
+          <div id="settingsModalBody"></div>
+        </div>
+      </div>`;
+
+    try { document.getElementById("acctSearch").value = new URLSearchParams(location.search).get("q") || ""; } catch (e) {  }
+    document.getElementById("acctSearch").addEventListener("input", () => renderGrid());
+    document.getElementById("acctFilter").addEventListener("change", () => renderGrid());
+    document.getElementById("acctSort").addEventListener("change", () => renderGrid());
+    document.getElementById("acctsStaleRetry").addEventListener("click", () => refreshAccounts());
+
+    // Delegated: cards are patched in place, so no per-card listeners.
+    const grid = document.getElementById("accountsGrid");
+    grid.addEventListener("click", (e) => {
+        const toggle = e.target.closest("[data-menu-toggle]");
+        if (toggle) {
+            const menu = toggle.closest(".acct-menu");
+            const willOpen = menu && !menu.classList.contains("open");
+            closeAllCardMenus(menu);
+            if (menu) {
+                menu.classList.toggle("open", willOpen);
+                toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+                if (willOpen) positionCardMenu(menu);
+            }
+            e.stopPropagation();
+            return;
+        }
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+        const card = btn.closest("[data-account-id]");
+        const id = card ? card.getAttribute("data-account-id") : null;
+        if (!id) return;
+        closeAllCardMenus(null);
+        handleAction(btn.getAttribute("data-action"), id, btn.tagName === "BUTTON" ? btn : null);
+    });
+    document.addEventListener("click", () => closeAllCardMenus(null));
+
+    renderGrid();
+    setStale(isStale);
+    if (canManage) document.getElementById("addAccountBtn").addEventListener("click", createAccount);
+    document.getElementById("pairingCloseBtn").addEventListener("click", closePairingModal);
+    document.getElementById("settingsModal").addEventListener("click", (e) => { if (e.target.id === "settingsModal") closeSettingsModal(); });
+
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = pollWhileVisible(refreshAccounts, 5000);
+}
+
+(async () => {
+    await requireAuth();
+    renderShell("/accounts", t("acctsTitle"));
+    await render();
+})();
+</script>
+</body>
+</html>

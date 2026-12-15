@@ -1,15 +1,92 @@
+# Dependencies
 node_modules/
+package-lock.json.bak
+
+
+# Environment / secrets
 .env
 .env.*
 !.env.example
-sessions/
-auth/
-auth_info_baileys/
-accounts/
-database/
-dashboard/data/
+
+# WhatsApp session credentials (auth keys, pairing state) — never commit
+ملف_الاتصال/
+
+# Stage 2: per-account runtime storage (accounts/<id>/{auth,data,logs,cache}).
+# Keep the accounts/ directory structure itself in Git via accounts/.gitkeep,
+# but never the actual per-account data underneath it - same sensitivity as
+# the old ملف_الاتصال/, groups.json, guilds.json, welcome*.json, asta/data/,
+# and logs/ entries below, which are now emitted under accounts/<id>/ instead.
+accounts/*/auth/
+accounts/*/data/
+accounts/*/logs/
+accounts/*/cache/
+accounts/*/config.json
+!accounts/.gitkeep
+
+# Stage 3: the account registry (database/accounts.json) is metadata only
+# (ids/status/timestamps - see AccountManager._saveRegistry()'s own comment
+# for why it never contains secrets) but is still instance-specific runtime
+# state, not something to ship/commit. AccountManager.init() recreates it
+# automatically (with just "default" registered) if it's missing.
+database/*.json
+!database/.gitkeep
+
+# Stage 6.1: rolling daily snapshots of database/accounts.json
+# (AccountManager._backupRegistryIfNeeded()) - same reasoning as
+# database/*.json above, just nested one level deeper.
+database/backups/*.json
+!database/backups/.gitkeep
+
+# Bot private/runtime state (pre-Stage-2 locations - kept ignored in case
+# an old checkout or a not-yet-migrated install still writes here; see
+# scripts/migrate-single-account.js)
+temp/
+groups.json
+guilds.json
+welcome.json
+welcomeGroups.json
+
+# Runtime logs (bot + dashboard)
 logs/
+dashboard/data/audit.log
+dashboard/data/recovery.log
+dashboard/data/backups/*
+!dashboard/data/backups/.gitkeep
+
+# Dashboard live data (accounts, hashes, settings) — never ship real instance data
+dashboard/data/admin.json
+dashboard/data/*.lock
+dashboard/data/settings.json
+# Stage 6 static audit (item #34): scheduler.json is live runtime data
+# (scheduled task definitions) exactly like admin.json/settings.json above -
+# it was missing from this list even though the brief explicitly names it.
+dashboard/data/scheduler.json
+
+# Plugin runtime state (pre-Stage-2 location - see accounts/*/data/ above)
+asta/data/
+handlers/*.json
+
+# Atomic-write leftovers: <file>.tmp.<pid>-..., <file>.tmp-<pid>, .<file>.tmp-... (a process killed mid-write leaves one behind)
+*.tmp.*
+*.tmp-*
+
+dashboard/data/developers.json
+dashboard/data/bot-identities.json
+dashboard/data/identity-avatars/
+dashboard/data/reports/
+*.zip
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
 *.log
-backups/
+
+# Local encryption keys — generated per installation; never commit
 enc
 enc1
+
+# Local exports and backups
+*.bak
+asta-bot-source-review.zip
