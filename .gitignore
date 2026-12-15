@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+sessions/
+auth/
+auth_info_baileys/
+accounts/
+database/
+dashboard/data/
+logs/
+*.log
+backups/
+enc
+enc1
