@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Dashboard - Developers</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script>
+window.AstaI18n.extend("ar", {
+    devIntro: "المطورين اللي شغالين على البوت ولوحة التحكم.",
+    devNone: "لسه مفيش مطورين مضافين.",
+    devWhatsapp: "واتساب",
+    devAlias: "الاسم المستعار",
+    devCountry: "البلد",
+    devEdit: "تعديل القائمة",
+    devAdd: "إضافة مطور",
+    devSave: "حفظ",
+    devCancel: "إلغاء",
+    devRemove: "حذف",
+    devSaved: "تم حفظ القائمة.",
+    devName: "الاسم",
+    devTitle: "اللقب / الوظيفة",
+    devWhatsappNumber: "رقم واتساب (بكود الدولة)",
+    devBio: "نبذة قصيرة",
+    devLinks: "روابط (سطر لكل رابط: الاسم | الرابط)",
+    devConfirmRemove: "حذف المطور من القائمة؟",
+    devNewName: "مطور جديد",
+    devEditorHint: "التعديلات هتظهر لكل المستخدمين والمشرفين بعد الحفظ."
+});
+window.AstaI18n.extend("en", {
+    devIntro: "The developers behind the bot and the dashboard.",
+    devNone: "No developers listed yet.",
+    devWhatsapp: "WhatsApp",
+    devAlias: "Alias",
+    devCountry: "Country",
+    devEdit: "Edit list",
+    devAdd: "Add developer",
+    devSave: "Save",
+    devCancel: "Cancel",
+    devRemove: "Remove",
+    devSaved: "List saved.",
+    devName: "Name",
+    devTitle: "Title / role",
+    devWhatsappNumber: "WhatsApp number (with country code)",
+    devBio: "Short bio",
+    devLinks: "Links (one per line: Label | URL)",
+    devConfirmRemove: "Remove this developer from the list?",
+    devNewName: "New developer",
+    devEditorHint: "Changes become visible to every user and admin after saving."
+});
+
+let developers = [];
+let canEdit = false;
+let editing = false;
+
+function linksToText(links) {
+    return (links || []).map(l => `${l.label} | ${l.url}`).join("\n");
+}
+
+function textToLinks(text) {
+    return String(text || "").split("\n").map(line => line.trim()).filter(Boolean).map(line => {
+        const idx = line.indexOf("|");
+        if (idx === -1) return { label: "", url: line };
+        return { label: line.slice(0, idx).trim(), url: line.slice(idx + 1).trim() };
+    });
+}
+
+function cardHtml(d) {
+    const meta = [];
+    if (d.alias) meta.push(`${escapeHtml(t("devAlias"))}: ${escapeHtml(d.alias)}`);
+    if (d.country) meta.push(`${escapeHtml(t("devCountry"))}: ${escapeHtml(d.country)}`);
+    const buttons = [];
+    if (d.whatsapp) buttons.push(`<a href="https://wa.me/${escapeHtml(d.whatsapp)}" target="_blank" rel="noopener noreferrer"><button class="primary" type="button">💬 ${escapeHtml(t("devWhatsapp"))}</button></a>`);
+    for (const l of d.links || []) buttons.push(`<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer"><button class="secondary" type="button">🔗 ${escapeHtml(l.label)}</button></a>`);
+    return `
+      <div class="card" style="margin-bottom:14px;">
+        <h2 style="margin:0 0 4px;">${escapeHtml(d.name)}</h2>
+        ${d.title ? `<div>${escapeHtml(d.title)}</div>` : ""}
+        ${meta.length ? `<div class="muted" style="margin-top:4px;">${meta.join(" · ")}</div>` : ""}
+        ${d.bio ? `<p style="white-space:pre-line;">${escapeHtml(d.bio)}</p>` : ""}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">${buttons.join("")}</div>
+      </div>`;
+}
+
+function editorCardHtml(d, index) {
+    const field = (key, label, value, extra = "") => `
+        <label style="display:block;margin-top:8px;">
+          <span class="muted">${escapeHtml(label)}</span>
+          <input type="text" data-field="${key}" data-index="${index}" value="${escapeHtml(value || "")}" ${extra} style="width:100%;">
+        </label>`;
+    return `
+      <div class="card" data-editor-card="${index}" style="margin-bottom:14px;">
+        ${field("name", t("devName"), d.name, 'maxlength="60"')}
+        ${field("alias", t("devAlias"), d.alias, 'maxlength="40"')}
+        ${field("title", t("devTitle"), d.title, 'maxlength="80"')}
+        ${field("country", t("devCountry"), d.country, 'maxlength="40"')}
+        ${field("whatsapp", t("devWhatsappNumber"), d.whatsapp, 'maxlength="20" inputmode="numeric" dir="ltr"')}
+        <label style="display:block;margin-top:8px;">
+          <span class="muted">${escapeHtml(t("devBio"))}</span>
+          <textarea data-field="bio" data-index="${index}" rows="3" maxlength="300" style="width:100%;">${escapeHtml(d.bio || "")}</textarea>
+        </label>
+        <label style="display:block;margin-top:8px;">
+          <span class="muted">${escapeHtml(t("devLinks"))}</span>
+          <textarea data-field="links" data-index="${index}" rows="3" dir="ltr" style="width:100%;">${escapeHtml(linksToText(d.links))}</textarea>
+        </label>
+        <div style="margin-top:10px;"><button class="danger" type="button" data-remove="${index}">${escapeHtml(t("devRemove"))}</button></div>
+      </div>`;
+}
+
+function collectEditor() {
+    const list = developers.map(d => ({ ...d }));
+    document.querySelectorAll("[data-field]").forEach(el => {
+        const i = Number(el.getAttribute("data-index"));
+        const key = el.getAttribute("data-field");
+        if (!list[i]) return;
+        list[i][key] = key === "links" ? textToLinks(el.value) : el.value;
+    });
+    return list;
+}
+
+function draw() {
+    const root = document.getElementById("devRoot");
+    const toolbar = canEdit
+        ? (editing
+            ? `<button class="primary" id="devSaveBtn">${escapeHtml(t("devSave"))}</button>
+               <button class="secondary" id="devAddBtn">${escapeHtml(t("devAdd"))}</button>
+               <button class="secondary" id="devCancelBtn">${escapeHtml(t("devCancel"))}</button>
+               <span class="muted">${escapeHtml(t("devEditorHint"))}</span>`
+            : `<button class="primary" id="devEditBtn">${escapeHtml(t("devEdit"))}</button>`)
+        : "";
+    let body;
+    if (editing) body = developers.map(editorCardHtml).join("");
+    else body = developers.length ? developers.map(cardHtml).join("") : `<div class="card"><p class="muted">${escapeHtml(t("devNone"))}</p></div>`;
+
+    root.innerHTML = `
+      <p class="muted">${escapeHtml(t("devIntro"))}</p>
+      <div class="toolbar">${toolbar}<span class="muted" id="devStatus"></span></div>
+      ${body}`;
+
+    const status = document.getElementById("devStatus");
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+    bind("devEditBtn", () => { editing = true; draw(); });
+    bind("devCancelBtn", async () => { editing = false; await load(); });
+    bind("devAddBtn", () => {
+        developers = collectEditor();
+        developers.push({ id: "", name: t("devNewName"), alias: "", title: "", country: "", whatsapp: "", bio: "", links: [] });
+        draw();
+    });
+    bind("devSaveBtn", save);
+    document.querySelectorAll("[data-remove]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+            if (!(await confirmDialog({ message: t("devConfirmRemove"), danger: true }))) return;
+            const i = Number(btn.getAttribute("data-remove"));
+            developers = collectEditor();
+            developers.splice(i, 1);
+            draw();
+        });
+    });
+    if (status && draw.message) { status.textContent = draw.message.text; status.className = draw.message.error ? "error-text" : "muted"; draw.message = null; }
+}
+
+async function save() {
+    const list = collectEditor();
+    const btn = document.getElementById("devSaveBtn");
+    if (btn) btn.disabled = true;
+    try {
+        const res = await api("/api/developers", { method: "PUT", body: { developers: list } });
+        developers = res.developers;
+        editing = false;
+        draw.message = { text: t("devSaved"), error: false };
+        draw();
+    } catch (e) {
+        const status = document.getElementById("devStatus");
+        if (status) { status.textContent = e.message; status.className = "error-text"; }
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function load() {
+    const res = await api("/api/developers");
+    developers = res.developers || [];
+    canEdit = Boolean(res.canEdit);
+    draw();
+}
+
+
+const CODE_AR = document.documentElement.lang !== "en";
+const CODE_TXT = CODE_AR
+    ? { title: "الكود الأمني اليومي", hint: "للتصريح بتنصيب رقم مطور محمي. يتغير تلقائيًا كل يوم عند منتصف الليل (UTC). لا تشاركه مع أي شخص.", expires: "ينتهي بعد", copy: "نسخ", copied: "تم النسخ", rotate: "تجديد الآن (يبطل الكود الحالي)", confirm: "تجديد الكود الآن؟ الكود الحالي هيتبطل فورًا.", rotated: "تم التجديد", reveal: "إظهار", hide: "إخفاء" }
+    : { title: "Daily security code", hint: "Authorizes installing a protected developer number. Renews automatically every day at midnight (UTC). Do not share it.", expires: "Expires in", copy: "Copy", copied: "Copied", rotate: "Renew now (invalidates the current code)", confirm: "Renew the code now? The current code stops working immediately.", rotated: "Renewed", reveal: "Show", hide: "Hide" };
+
+function codeCountdown(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = String(Math.floor(total / 3600)).padStart(2, "0");
+    const m = String(Math.floor((total % 3600) / 60)).padStart(2, "0");
+    const s = String(total % 60).padStart(2, "0");
+    return `${h}:${m}:${s}`;
+}
+
+async function loadCodeCard() {
+    let info;
+    try { info = await api("/api/dev/security-code"); } catch (e) { return; }
+    if (!info || !info.ok) return;
+    const host = document.createElement("div");
+    host.id = "devCodeCard";
+    host.className = "card";
+    host.style.marginTop = "18px";
+    document.getElementById("content").appendChild(host);
+    let shown = false;
+    let expiresAt = new Date(info.expiresAt).getTime();
+    let code = info.code;
+    let timer = null;
+    function paint(note) {
+        host.innerHTML = `
+          <h2 style="margin:0 0 6px;">${escapeHtml(CODE_TXT.title)}</h2>
+          <p class="muted" style="margin:0 0 12px;">${escapeHtml(CODE_TXT.hint)}</p>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <code id="devCodeValue" dir="ltr" style="font-size:22px;letter-spacing:2px;padding:8px 14px;border-radius:10px;background:var(--panel-2);user-select:all;">${shown ? escapeHtml(code) : "••••-••••-••••"}</code>
+            <button class="secondary" id="devCodeToggle" type="button">${escapeHtml(shown ? CODE_TXT.hide : CODE_TXT.reveal)}</button>
+            <button class="secondary" id="devCodeCopy" type="button">${escapeHtml(CODE_TXT.copy)}</button>
+            ${info.canRotate ? `<button class="secondary" id="devCodeRotate" type="button">${escapeHtml(CODE_TXT.rotate)}</button>` : ""}
+          </div>
+          <p class="muted" style="margin:10px 0 0;">${escapeHtml(CODE_TXT.expires)}: <span id="devCodeLeft" dir="ltr">${codeCountdown(expiresAt - Date.now())}</span> <span id="devCodeNote">${note ? "· " + escapeHtml(note) : ""}</span></p>`;
+        document.getElementById("devCodeToggle").onclick = () => { shown = !shown; paint(); };
+        document.getElementById("devCodeCopy").onclick = async () => {
+            try { await navigator.clipboard.writeText(code); paint(CODE_TXT.copied); } catch (e) { shown = true; paint(); }
+        };
+        const rot = document.getElementById("devCodeRotate");
+        if (rot) rot.onclick = async () => {
+            if (!(await confirmDialog({ message: CODE_TXT.confirm, danger: true }))) return;
+            try {
+                const r = await api("/api/dev/security-code/rotate", { method: "POST", body: {} });
+                code = r.code; expiresAt = new Date(r.expiresAt).getTime(); paint(CODE_TXT.rotated);
+            } catch (e) { paint(e.message); }
+        };
+    }
+    paint();
+    timer = setInterval(async () => {
+        const left = document.getElementById("devCodeLeft");
+        if (!left) { clearInterval(timer); return; }
+        const remaining = expiresAt - Date.now();
+        left.textContent = codeCountdown(remaining);
+        if (remaining <= 0) {
+            try { info = await api("/api/dev/security-code"); code = info.code; expiresAt = new Date(info.expiresAt).getTime(); paint(); } catch (e) { /* keep waiting */ }
+        }
+    }, 1000);
+}
+
+(async () => {
+    await requireAuth();
+    renderShell("/developers", t("navDevelopers"));
+    const content = document.getElementById("content");
+    content.innerHTML = `<div id="devRoot">${loadingState("…")}</div>`;
+    try {
+        await load();
+        loadCodeCard();
+    } catch (e) {
+        document.getElementById("devRoot").innerHTML = e.offline ? offlineState() : errorState(e.message);
+    }
+})();
+</script>
+</body>
+</html>

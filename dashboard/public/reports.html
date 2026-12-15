@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Dashboard - Reports</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script>
+
+window.AstaI18n.extend("ar", {
+    repTitle: "البلاغات", repSubtitle: "بلاغات المشاكل وطلبات استعادة كلمة السر من المستخدمين والبوت.",
+    repAll: "الكل", repStatusAll: "كل الحالات", repTypeAll: "كل الأنواع",
+    repStOpen: "جديد", repStProgress: "قيد المعالجة", repStResolved: "تم الحل", repStClosed: "مغلق",
+    repTypeBug: "مشكلة", repTypePassword: "نسيت كلمة السر", repTypeOther: "رسالة",
+    repSrcWeb: "صفحة الدخول", repSrcUser: "داشبورد المستخدم", repSrcWhatsapp: "البوت (واتساب)",
+    repSearch: "ابحث باسم المستخدم أو الرقم أو نص البلاغ…", repRefresh: "تحديث",
+    repEmpty: "مفيش بلاغات.", repEmptyHint: "أي بلاغ جديد هيظهر هنا.",
+    repColType: "النوع", repColFrom: "من", repColMessage: "التفاصيل", repColWhen: "الوقت", repColStatus: "الحالة", repColActions: "إجراءات",
+    repContact: "التواصل", repAccount: "الحساب", repIp: "IP", repNote: "ملاحظة", repAddNote: "ملاحظة", repNotePrompt: "ملاحظتك على البلاغ (تظهر ليك بس):",
+    repDelete: "حذف", repConfirmDelete: "تحذف البلاغ ده نهائياً؟",
+    repUserExists: "الحساب موجود", repUserMissing: "اسم المستخدم ده مش موجود", repRole: "الرتبة", repDisabled: "الحساب متعطّل", repPrimary: "حساب المطور الأساسي (محمي)",
+    repOpenInAccounts: "افتح في الحسابات",
+    repResetPw: "إعادة تعيين كلمة السر", repConfirmReset: "هتتعمل كلمة سر مؤقتة جديدة للمستخدم ده وهيتم تسجيل خروجه من كل الأجهزة. تكمل؟",
+    repResetDoneTitle: "كلمة السر المؤقتة", repResetDoneText: "ابعتها للمستخدم على وسيلة التواصل اللي كتبها، وقوله يغيّرها أول ما يدخل. الكلمة دي مش هتظهر تاني.", repCopy: "نسخ", repCopied: "اتنسخت", repClose: "إغلاق",
+    repVerifyWarn: "اتأكد إن اللي طلب هو صاحب الحساب فعلاً قبل ما تبعت كلمة السر.",
+    repSaved: "اتحفظ", repFailed: "حصلت مشكلة",
+    repCountTotal: "الإجمالي",
+});
+window.AstaI18n.extend("en", {
+    repTitle: "Reports", repSubtitle: "Bug reports and forgot-password requests from users and the bot.",
+    repAll: "All", repStatusAll: "All statuses", repTypeAll: "All types",
+    repStOpen: "New", repStProgress: "In progress", repStResolved: "Resolved", repStClosed: "Closed",
+    repTypeBug: "Problem", repTypePassword: "Forgot password", repTypeOther: "Message",
+    repSrcWeb: "Login page", repSrcUser: "User dashboard", repSrcWhatsapp: "Bot (WhatsApp)",
+    repSearch: "Search by username, number or report text…", repRefresh: "Refresh",
+    repEmpty: "No reports.", repEmptyHint: "New reports will show up here.",
+    repColType: "Type", repColFrom: "From", repColMessage: "Details", repColWhen: "When", repColStatus: "Status", repColActions: "Actions",
+    repContact: "Contact", repAccount: "Account", repIp: "IP", repNote: "Note", repAddNote: "Note", repNotePrompt: "Your note on this report (only you see it):",
+    repDelete: "Delete", repConfirmDelete: "Delete this report permanently?",
+    repUserExists: "Account exists", repUserMissing: "No such username", repRole: "Role", repDisabled: "Account disabled", repPrimary: "Primary owner account (protected)",
+    repOpenInAccounts: "Open in Accounts",
+    repResetPw: "Reset password", repConfirmReset: "A new temporary password will be created for this user and all of their sessions will be signed out. Continue?",
+    repResetDoneTitle: "Temporary password", repResetDoneText: "Send it to the user through the contact they gave, and tell them to change it right after signing in. It will not be shown again.", repCopy: "Copy", repCopied: "Copied", repClose: "Close",
+    repVerifyWarn: "Make sure the requester really owns the account before you send the password.",
+    repSaved: "Saved", repFailed: "Something went wrong",
+    repCountTotal: "Total",
+});
+
+const STATUSES = ["open", "in_progress", "resolved", "closed"];
+const ST_KEY = { open: "repStOpen", in_progress: "repStProgress", resolved: "repStResolved", closed: "repStClosed" };
+const ST_BADGE = { open: "warning", in_progress: "info", resolved: "success", closed: "disabled" };
+const TYPE_KEY = { bug: "repTypeBug", password: "repTypePassword", other: "repTypeOther" };
+const SRC_KEY = { web: "repSrcWeb", "web-user": "repSrcUser", whatsapp: "repSrcWhatsapp" };
+
+let allReports = [];
+let counts = null;
+let pollTimer = null;
+let modalOpen = false;
+
+function currentFilters() {
+    const g = (id) => (document.getElementById(id) ? document.getElementById(id).value : "");
+    return { status: g("repStatus"), type: g("repType"), q: g("repQ").trim() };
+}
+
+async function loadReports() {
+    const f = currentFilters();
+    const qs = new URLSearchParams();
+    if (f.status) qs.set("status", f.status);
+    if (f.type) qs.set("type", f.type);
+    if (f.q) qs.set("q", f.q);
+    const data = await api("/api/reports" + (qs.toString() ? "?" + qs : ""));
+    allReports = data.reports || [];
+    counts = data.counts || null;
+    withPreservedScroll(renderList);
+}
+
+function renderCounts() {
+    const el = document.getElementById("repCounts");
+    if (!el || !counts) return;
+    el.innerHTML = [
+        `<span class="badge info">${escapeHtml(t("repCountTotal"))}: ${counts.total}</span>`,
+        ...STATUSES.map((s) => `<span class="badge ${ST_BADGE[s]}">${escapeHtml(t(ST_KEY[s]))}: ${counts[s] || 0}</span>`),
+    ].join(" ");
+}
+
+function targetInfo(r) {
+    if (r.type !== "password") return "";
+    const tg = r.target;
+    if (!tg) return "";
+    if (!tg.exists) return `<div class="muted" style="margin-top:6px;">⚠️ ${escapeHtml(t("repUserMissing"))}</div>`;
+    const bits = [`✅ ${escapeHtml(t("repUserExists"))}`, `${escapeHtml(t("repRole"))}: ${escapeHtml(tg.role || "-")}`];
+    if (tg.disabled) bits.push(`⛔ ${escapeHtml(t("repDisabled"))}`);
+    if (tg.isPrimaryOwner) bits.push(`🔒 ${escapeHtml(t("repPrimary"))}`);
+    const link = tg.accountId
+        ? ` · <a href="/accounts?q=${encodeURIComponent(tg.accountId)}">${escapeHtml(t("repOpenInAccounts"))}</a>` : "";
+    return `<div class="muted" style="margin-top:6px;">${bits.join(" · ")}${link}</div>`;
+}
+
+function reportRow(r) {
+    const canReset = r.type === "password" && r.target && r.target.exists && !r.target.isPrimaryOwner;
+    const meta = [];
+    if (r.contact) meta.push(`${escapeHtml(t("repContact"))}: <span dir="auto">${escapeHtml(r.contact)}</span>`);
+    if (r.accountId) meta.push(`${escapeHtml(t("repAccount"))}: <code>${escapeHtml(r.accountId)}</code>`);
+    if (r.ip) meta.push(`${escapeHtml(t("repIp"))}: ${escapeHtml(r.ip)}`);
+    const from = r.username
+        ? `<strong>${escapeHtml(r.username)}</strong>`
+        : (r.senderNumber ? `<strong dir="ltr">${escapeHtml(r.senderNumber)}</strong>` : `<span class="muted">-</span>`);
+    return `
+    <tr data-id="${escapeHtml(r.id)}">
+      <td>
+        <span class="badge ${r.type === "password" ? "warning" : "info"}">${escapeHtml(t(TYPE_KEY[r.type] || r.type))}</span>
+        <div class="muted" style="font-size:11.5px;margin-top:6px;">${escapeHtml(t(SRC_KEY[r.source] || r.source))}</div>
+      </td>
+      <td>${from}</td>
+      <td style="min-width:240px;max-width:420px;">
+        ${r.message ? `<div style="white-space:pre-wrap;overflow-wrap:anywhere;" dir="auto">${escapeHtml(r.message)}</div>` : ""}
+        ${meta.length ? `<div class="muted" style="font-size:12px;margin-top:6px;">${meta.join(" · ")}</div>` : ""}
+        ${targetInfo(r)}
+        ${r.type === "password" ? `<div class="muted" style="font-size:12px;margin-top:6px;">🛡️ ${escapeHtml(t("repVerifyWarn"))}</div>` : ""}
+        ${r.note ? `<div style="margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--info-soft);" dir="auto">📝 ${escapeHtml(r.note)}</div>` : ""}
+      </td>
+      <td title="${escapeHtml(fmtWhen(r.createdAt))}">${fmtRelative(r.createdAt)}</td>
+      <td>
+        <select data-status="${escapeHtml(r.id)}">
+          ${STATUSES.map((s) => `<option value="${s}" ${s === r.status ? "selected" : ""}>${escapeHtml(t(ST_KEY[s]))}</option>`).join("")}
+        </select>
+      </td>
+      <td>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${canReset ? `<button class="primary" data-act="reset" data-id="${escapeHtml(r.id)}">${escapeHtml(t("repResetPw"))}</button>` : ""}
+          <button class="secondary" data-act="note" data-id="${escapeHtml(r.id)}">${escapeHtml(t("repAddNote"))}</button>
+          <button class="danger" data-act="delete" data-id="${escapeHtml(r.id)}">${escapeHtml(t("repDelete"))}</button>
+        </div>
+      </td>
+    </tr>`;
+}
+
+function renderList() {
+    renderCounts();
+    const body = document.getElementById("repBody");
+    const empty = document.getElementById("repEmpty");
+    if (!body) return;
+    if (!allReports.length) {
+        body.innerHTML = "";
+        empty.innerHTML = emptyState(t("repEmpty"), t("repEmptyHint"));
+        return;
+    }
+    empty.innerHTML = "";
+    body.innerHTML = allReports.map(reportRow).join("");
+    body.querySelectorAll("[data-status]").forEach((sel) => {
+        sel.addEventListener("change", () => updateReport(sel.getAttribute("data-status"), { status: sel.value }));
+    });
+    body.querySelectorAll("[data-act]").forEach((btn) => {
+        btn.addEventListener("click", () => handleAct(btn.getAttribute("data-act"), btn.getAttribute("data-id"), btn));
+    });
+}
+
+async function updateReport(id, patch) {
+    try {
+        await api("/api/reports/update", { method: "POST", body: { id, ...patch } });
+        await loadReports();
+    } catch (e) {
+        toast(e.message || t("repFailed"), "error");
+        await loadReports().catch(() => {});
+    }
+}
+
+function makeTempPassword() {
+    const A = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    const bytes = new Uint32Array(14);
+    crypto.getRandomValues(bytes);
+    let pw = Array.from(bytes, (b) => A[b % A.length]).join("");
+    if (!/[0-9]/.test(pw)) pw = pw.slice(0, 13) + "7";
+    return pw;
+}
+
+function showPasswordModal(username, pw) {
+    modalOpen = true;
+    const box = document.getElementById("repModalBody");
+    box.innerHTML = `
+      <h3>${escapeHtml(t("repResetDoneTitle"))}</h3>
+      <p class="muted" style="line-height:1.8;">${escapeHtml(t("repResetDoneText"))}</p>
+      <div class="muted" style="margin:8px 0 4px;">${escapeHtml(username)}</div>
+      <input type="text" id="repPwOut" readonly dir="ltr" style="font-family:monospace;font-size:16px;letter-spacing:.05em;" value="${escapeHtml(pw)}">
+      <div class="toolbar" style="margin-top:12px;">
+        <button class="primary" id="repCopyBtn">${escapeHtml(t("repCopy"))}</button>
+        <button class="secondary" id="repCloseBtn">${escapeHtml(t("repClose"))}</button>
+      </div>`;
+    document.getElementById("repModal").classList.add("show");
+    const out = document.getElementById("repPwOut");
+    out.focus(); out.select();
+    document.getElementById("repCopyBtn").addEventListener("click", async (e) => {
+        try { await navigator.clipboard.writeText(pw); } catch (err) { out.select(); document.execCommand && document.execCommand("copy"); }
+        e.target.textContent = t("repCopied");
+    });
+    document.getElementById("repCloseBtn").addEventListener("click", closeModal);
+}
+function closeModal() {
+    modalOpen = false;
+    document.getElementById("repModal").classList.remove("show");
+    document.getElementById("repModalBody").innerHTML = "";
+}
+
+async function handleAct(act, id, btn) {
+    const r = allReports.find((x) => x.id === id);
+    if (!r) return;
+    if (act === "delete") {
+        if (!(await confirmDialog({ message: t("repConfirmDelete"), danger: true }))) return;
+        try { await api("/api/reports/delete", { method: "POST", body: { id } }); await loadReports(); }
+        catch (e) { toast(e.message || t("repFailed"), "error"); }
+        return;
+    }
+    if (act === "note") {
+        const v = await promptDialog({ title: t("repNotePrompt"), value: r.note || "" });
+        if (v === null) return;
+        await updateReport(id, { note: v });
+        return;
+    }
+    if (act === "reset") {
+        if (!(await confirmDialog({ message: t("repConfirmReset") }))) return;
+        btn.disabled = true;
+        const pw = makeTempPassword();
+        try {
+
+            await api("/api/users/reset-password", { method: "POST", body: { username: r.username, newPassword: pw } });
+            showPasswordModal(r.username, pw);
+            await api("/api/reports/update", { method: "POST", body: { id, status: "resolved" } }).catch(() => {});
+            await loadReports();
+        } catch (e) {
+            toast(e.message || t("repFailed"), "error");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+}
+
+async function render() {
+    const content = document.getElementById("content");
+    content.innerHTML = `
+      <p class="subtitle">${escapeHtml(t("repSubtitle"))}</p>
+      <div id="repCounts" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+      <div class="toolbar">
+        <select id="repStatus">
+          <option value="">${escapeHtml(t("repStatusAll"))}</option>
+          ${STATUSES.map((s) => `<option value="${s}">${escapeHtml(t(ST_KEY[s]))}</option>`).join("")}
+        </select>
+        <select id="repType">
+          <option value="">${escapeHtml(t("repTypeAll"))}</option>
+          ${Object.keys(TYPE_KEY).map((k) => `<option value="${k}">${escapeHtml(t(TYPE_KEY[k]))}</option>`).join("")}
+        </select>
+        <input type="text" id="repQ" placeholder="${escapeHtml(t("repSearch"))}" autocomplete="off" style="flex:1;min-width:200px;max-width:420px;">
+        <button class="secondary" id="repRefresh">${escapeHtml(t("repRefresh"))}</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>${escapeHtml(t("repColType"))}</th><th>${escapeHtml(t("repColFrom"))}</th><th>${escapeHtml(t("repColMessage"))}</th>
+            <th>${escapeHtml(t("repColWhen"))}</th><th>${escapeHtml(t("repColStatus"))}</th><th>${escapeHtml(t("repColActions"))}</th>
+          </tr></thead>
+          <tbody id="repBody"></tbody>
+        </table>
+      </div>
+      <div id="repEmpty"></div>
+      <div class="modal-overlay" id="repModal"><div class="modal-box"><div id="repModalBody"></div></div></div>`;
+
+    let typing = null;
+    document.getElementById("repQ").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => loadReports().catch(() => {}), 250); });
+    document.getElementById("repStatus").addEventListener("change", () => loadReports().catch(() => {}));
+    document.getElementById("repType").addEventListener("change", () => loadReports().catch(() => {}));
+    document.getElementById("repRefresh").addEventListener("click", () => loadReports().catch(() => {}));
+
+    try { await loadReports(); } catch (e) { content.innerHTML = e.offline ? offlineState() : errorState(e.message); return; }
+
+    if (pollTimer) clearInterval(pollTimer);
+
+    pollTimer = setInterval(() => {
+        if (modalOpen || document.hidden) return;
+        const a = document.activeElement;
+        if (a && (a.tagName === "SELECT" || a.id === "repQ")) return;
+        loadReports().catch(() => {});
+    }, 10000);
+}
+
+(async () => {
+    await requireAuth();
+    renderShell("/reports", t("repTitle"));
+    await render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+# deploy/asta-bot.service
+# -----------------------------------------------------------------------
+# Stage 7-8 FINAL - systemd unit, alternative to ecosystem.config.cjs (PM2).
+# Use ONE of the two, not both, on a given VPS.
+#
+# Install:
+#   sudo cp deploy/asta-bot.service /etc/systemd/system/asta-bot.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now asta-bot
+#
+# Logs:
+#   journalctl -u asta-bot -f
+#
+# Edit User/Group/WorkingDirectory/ExecStart below to match your install
+# path and the unprivileged user the bot should run as (never run as
+# root - see docs/STAGE_7_8_FINAL.md §10/§21).
+
+[Unit]
+Description=Asta Bot (Khalid Bot) - Supervisor + ONE Central Dashboard + account Workers
+Documentation=https://github.com/your-org/your-repo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=asta
+Group=asta
+WorkingDirectory=/opt/asta-bot
+EnvironmentFile=/opt/asta-bot/.env
+# Stage 7-8.1: production mode. With ONE central Dashboard this also turns off
+# the dev-only "port busy -> try the next port" fallback, so the reverse proxy
+# can never end up pointing at a port the Dashboard isn't on.
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node index.js
+Restart=on-failure
+RestartSec=3
+StartLimitIntervalSec=300
+StartLimitBurst=15
+
+# Graceful shutdown: give index.js's SIGTERM handler (stop the central
+# Dashboard, then the workers, then the control socket) time to run before a
+# hard kill. index.js force-exits after SHUTDOWN_FORCE_EXIT_MS (13s default),
+# safely inside this window.
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+# Basic hardening - loosen only if a specific feature needs it.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/asta-bot
+
+# Resource ceiling (Stage 7-8 §18 - a single misbehaving account should
+# not be able to take down the whole VPS). Tune per host.
+MemoryMax=1536M
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target

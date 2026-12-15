@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Dashboard - Developer Center</title>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/icons.js"></script>
+<script src="/assets/bot-avatar.js"></script>
+<script src="/assets/color-picker.js"></script>
+<script src="/assets/password-toggle.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/i18n-platform.js"></script>
+<style>
+.dc-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: var(--space-5); }
+.dc-stat { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); padding: var(--space-4); backdrop-filter: blur(10px); transition: transform var(--normal) var(--ease), box-shadow var(--normal) var(--ease); }
+.dc-stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-glow); }
+.dc-stat .n { font-size: 28px; font-weight: 700; color: var(--accent-strong); line-height: 1.2; }
+.dc-stat .l { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.dc-cols { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom: var(--space-5); }
+.dc-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); padding: var(--space-5); }
+.dc-card h3 { margin: 0 0 var(--space-3); display: flex; align-items: center; gap: 8px; }
+.dc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dc-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--panel-2); font-size: 13px; }
+.dc-list .t { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.dc-empty { color: var(--muted); padding: 8px 0; }
+.dc-code { font-family: var(--font-mono); font-size: 22px; letter-spacing: 2px; direction: ltr; text-align: center; padding: 12px; border-radius: var(--radius); background: var(--panel-2); border: 1px dashed var(--border); }
+.dc-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.dc-table-wrap { overflow-x: auto; }
+.dc-swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.dc-sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform var(--fast) var(--ease); }
+.dc-sw:hover { transform: scale(1.12); }
+.dc-sw[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dc-opts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.dc-opt { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-dim); cursor: pointer; font-size: 13px; }
+.dc-opt[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.dc-ident { display: grid; gap: var(--space-5); grid-template-columns: 220px 1fr; align-items: start; }
+.dc-preview { display: grid; place-items: center; gap: 10px; padding: var(--space-5); border-radius: var(--radius-lg); background: var(--grad-brand-soft); border: 1px solid var(--glass-border); position: sticky; top: 12px; align-self: start; }
+.dc-field { display: block; margin-top: 14px; }
+.dc-field > span { color: var(--muted); font-size: 13px; display: block; }
+@media (max-width: 760px) { .dc-ident { grid-template-columns: 1fr; } .dc-preview { position: sticky; top: 8px; z-index: 30; grid-auto-flow: column; justify-content: center; align-items: center; padding: 8px 14px; gap: 12px; backdrop-filter: blur(10px); background: var(--bg-elevated, #111A2E); box-shadow: 0 8px 24px -10px rgba(0,0,0,.6); } }
+</style>
+</head>
+<body>
+<script src="/assets/app.js"></script>
+<script>
+window.AstaI18n.extend("ar", {
+    dcOneTime: "الكود يُستخدم مرة واحدة فقط (بعد استخدامه يُرفض لحد التجديد أو اليوم التالي)", dcUsed: "تم استخدامه", dcModeSaved: "تم حفظ وضع الكود",
+    dcTitle: "مركز المطور",
+    dcUsers: "المستخدمين", dcAdmins: "الأدمن", dcManagers: "المديرين", dcDevs: "المطورين", dcViewers: "مشاهدين", dcPending: "طلبات جديدة",
+    dcBots: "البوتات المثبتة", dcOnline: "متصل", dcOffline: "منقطع",
+    dcAlerts: "التنبيهات الأمنية", dcInstalls: "عمليات التنصيب الأخيرة", dcActivity: "سجل النشاط الإداري",
+    dcNone: "لا يوجد شيء لعرضه.", dcAll: "عرض السجل الكامل",
+    dcCode: "كود تنصيب أرقام المطورين", dcShow: "إظهار", dcHide: "إخفاء", dcCopy: "نسخ", dcRotate: "تجديد الكود الآن",
+    dcExpires: "ينتهي بعد", dcCopied: "تم النسخ", dcRotated: "تم تجديد الكود", dcRotateConfirm: "تجديد الكود يبطل الكود الحالي فورًا. متأكد؟",
+    dcManagersTitle: "تعيين المديرين", dcUser: "المستخدم", dcRole: "الدور", dcManager: "المدير المسؤول", dcNoManager: "بدون مدير", dcAssigned: "تم تحديث المدير",
+    dcIdentity: "هوية البوت الأساسي (default)", dcName: "اسم البوت", dcSource: "نوع الأيقونة", dcIcon: "الأيقونة", dcEmoji: "إيموجي",
+    dcColor: "اللون الأساسي", dcAccent: "اللون الثانوي", dcShape: "الشكل", dcFrame: "الإطار", dcImage: "صورة مخصصة",
+    dcSave: "حفظ", dcReset: "استعادة الافتراضي", dcSaved: "تم حفظ الهوية", dcResetDone: "تمت استعادة الهوية الافتراضية", dcResetConfirm: "استعادة الهوية الافتراضية للبوت؟",
+    dcUpload: "رفع صورة", dcRemoveImg: "حذف الصورة", dcPreview: "معاينة فورية", dcIdentityHint: "تغيير الاسم أو الصورة لا يغير معرف الحساب ولا تشغيل البوت.",
+    dcSrcIcon: "أيقونة", dcSrcEmoji: "إيموجي", dcSrcImage: "صورة", dcDefaultName: "البوت الأساسي", dcTooBig: "الصورة كبيرة جدًا"
+});
+window.AstaI18n.extend("en", {
+    dcOneTime: "One-time use (the code is spent after one successful install)", dcUsed: "Used", dcModeSaved: "Code mode saved",
+    dcTitle: "Developer Center",
+    dcUsers: "Users", dcAdmins: "Admins", dcManagers: "Managers", dcDevs: "Developers", dcViewers: "Viewers", dcPending: "Pending requests",
+    dcBots: "Installed bots", dcOnline: "Online", dcOffline: "Offline",
+    dcAlerts: "Security alerts", dcInstalls: "Recent installs", dcActivity: "Admin activity",
+    dcNone: "Nothing to show.", dcAll: "Full audit log",
+    dcCode: "Developer install code", dcShow: "Show", dcHide: "Hide", dcCopy: "Copy", dcRotate: "Renew code now",
+    dcExpires: "Expires in", dcCopied: "Copied", dcRotated: "Code renewed", dcRotateConfirm: "Renewing invalidates the current code immediately. Continue?",
+    dcManagersTitle: "Manager assignment", dcUser: "User", dcRole: "Role", dcManager: "Responsible manager", dcNoManager: "No manager", dcAssigned: "Manager updated",
+    dcIdentity: "Default bot identity", dcName: "Bot name", dcSource: "Icon type", dcIcon: "Icon", dcEmoji: "Emoji",
+    dcColor: "Primary color", dcAccent: "Secondary color", dcShape: "Shape", dcFrame: "Frame", dcImage: "Custom image",
+    dcSave: "Save", dcReset: "Restore default", dcSaved: "Identity saved", dcResetDone: "Default identity restored", dcResetConfirm: "Restore the default bot identity?",
+    dcUpload: "Upload image", dcRemoveImg: "Remove image", dcPreview: "Live preview", dcIdentityHint: "Changing the name or image never changes the account id or how the bot runs.",
+    dcSrcIcon: "Icon", dcSrcEmoji: "Emoji", dcSrcImage: "Image", dcDefaultName: "Primary bot", dcTooBig: "Image is too large"
+});
+
+const state = { users: [], accounts: [], draft: null, options: null, server: null, pendingImage: null, removeImage: false };
+const q = (s) => document.querySelector(s);
+
+function relTime(ts) {
+    const d = new Date(ts);
+    return isNaN(d) ? "" : d.toLocaleString(document.documentElement.lang === "ar" ? "ar-EG" : "en-GB", { dateStyle: "short", timeStyle: "short" });
+}
+
+function entryList(entries) {
+    if (!entries.length) return `<div class="dc-empty">${escapeHtml(t("dcNone"))}</div>`;
+    return `<ul class="dc-list">${entries.map((e) => `<li><span>${escapeHtml(e.action)} · ${escapeHtml(e.admin || "-")} → ${escapeHtml(String(e.target || "-").slice(0, 60))} <b>${escapeHtml(e.result || "")}</b></span><span class="t">${escapeHtml(relTime(e.timestamp))}</span></li>`).join("")}</ul>`;
+}
+
+function statsHtml() {
+    const c = (role) => state.users.filter((u) => u.role === role).length;
+    const online = state.accounts.filter((a) => a.summary && a.summary.connectionStatus === "connected").length;
+    const items = [
+        [t("dcUsers"), c("user")], [t("dcAdmins"), c("admin")], [t("dcManagers"), c("manager")], [t("dcDevs"), c("owner")], [t("dcViewers"), c("viewer")], [t("dcPending"), c("pending")],
+        [t("dcBots"), state.accounts.length], [t("dcOnline"), online], [t("dcOffline"), state.accounts.length - online],
+    ];
+    return `<div class="dc-grid">${items.map(([l, n]) => `<div class="dc-stat"><div class="n">${n}</div><div class="l">${escapeHtml(l)}</div></div>`).join("")}</div>`;
+}
+
+function managersHtml() {
+    const managers = state.users.filter((u) => u.role === "manager");
+    const users = state.users.filter((u) => u.role === "user");
+    if (!users.length) return `<div class="dc-empty">${escapeHtml(t("dcNone"))}</div>`;
+    return `<div class="dc-table-wrap"><table><thead><tr><th>${escapeHtml(t("dcUser"))}</th><th>${escapeHtml(t("dcManager"))}</th></tr></thead><tbody>${users.map((u) => `<tr><td>${escapeHtml(u.username)}</td><td><select data-assign="${escapeHtml(u.username)}"><option value="">${escapeHtml(t("dcNoManager"))}</option>${managers.map((m) => `<option value="${escapeHtml(m.username)}" ${u.managerId === m.userId ? "selected" : ""}>${escapeHtml(m.username)}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function codeCard(box) {
+    let info = null, shown = false, timer = null;
+    const mask = (c) => c.replace(/[A-Z0-9]/g, "•");
+    function left() {
+        const s = Math.max(0, Math.floor((new Date(info.expiresAt) - Date.now()) / 1000));
+        return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    }
+    function paint() {
+        box.innerHTML = `<div class="dc-code" id="dcCodeVal">${escapeHtml(shown ? info.code : mask(info.code))}</div>
+          <div class="muted" style="margin-top:8px">${escapeHtml(t("dcExpires"))} <span id="dcLeft" dir="ltr">${left()}</span></div>
+          <div class="dc-row"><button class="secondary" id="dcTog" type="button">${escapeHtml(shown ? t("dcHide") : t("dcShow"))}</button><button class="secondary" id="dcCp" type="button">${escapeHtml(t("dcCopy"))}</button><button class="danger" id="dcRot" type="button">${escapeHtml(t("dcRotate"))}</button></div>
+          <label class="dc-row" style="gap:8px;align-items:center;"><input type="checkbox" id="dcOne" ${info.oneTime ? "checked" : ""}> <span>${escapeHtml(t("dcOneTime"))}</span>${info.oneTime && info.used ? ` <span class="badge warning">${escapeHtml(t("dcUsed"))}</span>` : ""}</label>`;
+        q("#dcTog").onclick = () => { shown = !shown; paint(); };
+        q("#dcOne").onchange = async (e) => {
+            try { info = await api("/api/dev/security-code/mode", { method: "POST", body: { oneTime: e.target.checked } }); paint(); toast(t("dcModeSaved"), "success"); } catch (err) { toast(err.message, "error"); paint(); }
+        };
+        q("#dcCp").onclick = async () => { try { await navigator.clipboard.writeText(info.code); toast(t("dcCopied"), "success"); } catch (e) { shown = true; paint(); } };
+        q("#dcRot").onclick = async () => {
+            if (!(await confirmDialog({ message: t("dcRotateConfirm"), danger: true }))) return;
+            try { info = await api("/api/dev/security-code/rotate", { method: "POST", body: {} }); paint(); toast(t("dcRotated"), "success"); } catch (e) { toast(e.message, "error"); }
+        };
+    }
+    api("/api/dev/security-code").then((r) => {
+        info = r; paint();
+        timer = setInterval(async () => {
+            const el = q("#dcLeft");
+            if (!el) return clearInterval(timer);
+            el.textContent = left();
+            if (new Date(info.expiresAt) <= Date.now()) { try { info = await api("/api/dev/security-code"); paint(); } catch (e) { /* wait */ } }
+        }, 1000);
+    }).catch((e) => { box.innerHTML = errorState(e.message); });
+}
+
+async function boot() {
+    const [usersRes, accountsRes, alertsRes, installsRes, activityRes] = await Promise.all([
+        api("/api/users"), api("/api/accounts").catch(() => ({ accounts: [] })),
+        api("/api/audit?action=security_violation").catch(() => ({ entries: [] })),
+        api("/api/audit?q=install").catch(() => ({ entries: [] })),
+        api("/api/audit").catch(() => ({ entries: [] }))
+    ]);
+    state.users = usersRes.users || [];
+    state.accounts = accountsRes.accounts || [];
+    q("#content").innerHTML = `
+      ${statsHtml()}
+      <div class="dc-cols">
+        <div class="dc-card"><h3>${icon("shield", "ic")} ${escapeHtml(t("dcCode"))}</h3><div id="dcCodeBox">${loadingState("…")}</div></div>
+        <div class="dc-card"><h3>${icon("warning", "ic")} ${escapeHtml(t("dcAlerts"))}</h3>${entryList((alertsRes.entries || []).slice(0, 8))}</div>
+        <div class="dc-card"><h3>${icon("download", "ic")} ${escapeHtml(t("dcInstalls"))}</h3>${entryList((installsRes.entries || []).slice(0, 8))}</div>
+        <div class="dc-card"><h3>${icon("list", "ic")} ${escapeHtml(t("dcActivity"))}</h3>${entryList((activityRes.entries || []).slice(0, 8))}<div class="dc-row"><a href="/audit">${escapeHtml(t("dcAll"))}</a></div></div>
+      </div>
+      <div class="dc-card" style="margin-bottom:24px"><h3>${icon("users", "ic")} ${escapeHtml(t("dcManagersTitle"))}</h3>${managersHtml()}</div>`;
+    codeCard(q("#dcCodeBox"));
+    document.querySelectorAll("[data-assign]").forEach((sel) => {
+        sel.onchange = async () => {
+            try {
+                await api("/api/users/manager", { method: "POST", body: { username: sel.dataset.assign, manager: sel.value || null } });
+                toast(t("dcAssigned"), "success");
+            } catch (e) { toast(e.message, "error"); }
+        };
+    });
+}
+
+(async () => {
+    await requireAuth();
+    renderShell("/dev-center", t("dcTitle"));
+    q("#content").innerHTML = loadingState("…");
+    try { await boot(); } catch (e) { q("#content").innerHTML = e.offline ? offlineState() : errorState(e.message); }
+})();
+</script>
+</body>
+</html>
