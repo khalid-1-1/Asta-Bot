@@ -8,7 +8,6 @@ import {
     zarfHelp,
     zarfFeature,
     zarfTextTarget,
-    sendZarfCard,
     saveZarfGroupPicture,
     profileGuard,
     noteProfileChange,
@@ -124,7 +123,6 @@ async function zarfPanel({ sock, msg, args }) {
 
     if (!action) {
         const config = loadZarfConfig();
-        await sendZarfCard({ sock, jid: chatId, msg, config, mention: false }).catch(() => {});
         return reply(`${zarfSummary(config)}\n\n${zarfHelp()}`.trim());
     }
 
