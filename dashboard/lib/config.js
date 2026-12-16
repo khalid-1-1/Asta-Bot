@@ -1,4 +1,4 @@
-
+import { loadGoogleOAuthConfig } from "./google-oauth.js";
 
 function bool(value, fallback) {
     if (value === undefined || value === null || value === "") return fallback;
@@ -40,5 +40,7 @@ export function loadConfig() {
         pollIntervalMs: Number.parseInt(process.env.DASHBOARD_POLL_MS, 10) || 5000,
 
         logsPageSize: Number.parseInt(process.env.DASHBOARD_LOGS_PAGE_SIZE, 10) || 200,
+
+        googleOAuth: loadGoogleOAuthConfig(process.env),
     };
 }
