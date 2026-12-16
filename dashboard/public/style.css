@@ -845,6 +845,15 @@ html[dir="rtl"] .bot-chip { padding: 5px 5px 5px 14px; }
 .acct-menu-list button.danger-text { color: var(--danger); }
 .acct-menu-list button.danger-text:hover { background: var(--danger-soft); }
 .acct-menu-list button.separated { margin-top: 4px; border-top: 1px solid var(--border-soft); border-radius: 0 0 9px 9px; padding-top: 11px; }
+/* The card clips its rounded corners, which used to swallow the open menu. An
+   account card lets the list escape, and the open card is lifted above its
+   neighbours so the list is never hidden behind the next card. The list opens
+   downward and flips above the button near the bottom of the screen; JS picks
+   the side and caps the height when neither side has room. */
+.account-card { overflow: visible; }
+.account-card.menu-open { z-index: 30; }
+.acct-menu-list { max-width: calc(100vw - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.acct-menu.up .acct-menu-list { top: auto; bottom: calc(100% + 6px); }
 .account-card .acct-avatar { flex: none; display: inline-flex; }
 .account-card .acct-status { flex: none; }
 
