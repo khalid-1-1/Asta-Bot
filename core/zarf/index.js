@@ -5,9 +5,9 @@
  *
  *   1. الإعدادات   - مصدر واحد (zarfConfig.json جوّه مجلد الحساب) بدل ما كل
  *                    ملف يبني نسخته من zarfConfig، وكل تعديل بيتحفظ على الديسك.
- *   2. الميديا     - حفظ صورة / فويس / صوت / فيديو جاي من رسالة، وقراءتها تاني.
- *   3. كارت المطور - نفس كارت أمر «المطور» (نص + منشن + زراير)، وبيتنزل نص
- *                    عادي لو الشات مش بيدعم الزراير.
+ *   2. صورة الجروب - نفس صورة البوت، بتتحط صورة للجروب لما الميزة تكون شغالة.
+ *   3. كارت المطور - كارت المطور الكامل اللي البوت بيبعته (نصه من finalMessage)،
+ *                    وبيتنزل كمنشن جماعي من غير أي زراير.
  *   4. البروفايل   - تغيير صورة/اسم/بايو/حالة حساب البوت، مع حاجز وقت بين كل
  *                    تغيير والتاني (ده أخطر حاجة على الرقم).
  *
@@ -18,46 +18,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { getAccountDataDir } from "../account/paths.js";
 import { readJsonSafe, writeJsonAtomic } from "../account/safeJson.js";
-import { buildCard as buildCardInfo, loadChannel } from "../buttons/card.js";
-import { createTransport } from "../buttons/transport.js";
-import { getPrefix } from "../prefix.js";
+import { loadChannel } from "../buttons/card.js";
 
 export const DEFAULT_SITE = "https://khalid-hisham.vercel.app/";
 export const DEFAULT_DASHBOARD = "https://astabot.indevs.in/";
-
-/** الملفات اللي الميديا بتتحفظ فيها جوه مجلد الحساب (data/zarf). */
-const MEDIA_FILES = Object.freeze({
-  image: "image.jpeg",
-  voice: "voice.ogg",
-  audio: "audio.mp3",
-  video: "video.mp4",
-});
-
-export const MEDIA_KINDS = Object.freeze(Object.keys(MEDIA_FILES));
-
-export const MEDIA_LABELS = Object.freeze({
-  image: "صورة",
-  voice: "فويس",
-  audio: "صوت",
-  video: "فيديو",
-});
-
-/** الكلمات اللي بيستخدمها صاحب البوت وهو بيكتب نوع الميديا. */
-export const MEDIA_WORDS = Object.freeze({
-  "صورة": "image",
-  "صوره": "image",
-  "image": "image",
-  "فويس": "voice",
-  "voice": "voice",
-  "صوت": "audio",
-  "audio": "audio",
-  "فيديو": "video",
-  "video": "video",
-});
-
-export function mediaKind(word) {
-  return MEDIA_WORDS[String(word ?? "").trim().toLowerCase()] || null;
-}
 
 // ---------------------------------------------------------------------------
 // 1) الإعدادات
@@ -98,12 +62,8 @@ export function defaultZarfConfig() {
       newSubject: "𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂",
       newDescription: "𝑲𝒉𝒂𝒍𝒊𝒅 𝑶𝒘𝒏𝒔 𝒀𝒐𝒖𝒓 𝑨𝒓𝒆𝒂..🩸\n\n",
     },
-    mention: { status: "on", text: "𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂" },
-    finalMessage: { status: "on", text: CARD_TEXT },
-    contact: { status: "off", name: "𝑲𝒉𝒂𝒍𝒊𝒅 𝑮𝒂𝒃𝒂𝒍𝒍𝒂𝒉", number: "201000000000" },
+    finalMessage: { text: CARD_TEXT },
     media: { status: "off" },
-    audio: { status: "off" },
-    video: { status: "off" },
     // حاجز تغيير البروفايل: ده اللي بيحمي الرقم من التقييد
     profile: { minMinutesBetween: 10, maxPerDay: 5 },
   };
@@ -159,28 +119,18 @@ export function setZarfValue(dotted, value) {
 
 /** الميزات اللي تتشغّل وتتقفل من «اعدادات زرف». */
 export const ZARF_FEATURES = Object.freeze({
-  "تفاعل": { path: "reaction.status", label: "التفاعل" },
   "كارت": { path: "card.status", label: "كارت المطور" },
+  "صورة-جروب": { path: "media.status", label: "صورة الجروب" },
   "جروب": { path: "group.status", label: "اسم الجروب" },
   "اسم-جروب": { path: "group.status", label: "اسم الجروب" },
   "وصف": { path: "group.descStatus", label: "وصف الجروب" },
-  "منشن": { path: "mention.status", label: "المنشن" },
-  "رسالة": { path: "finalMessage.status", label: "رسالة النهاية" },
-  "كونتاكت": { path: "contact.status", label: "جهة الاتصال" },
-  "صورة-جروب": { path: "media.status", label: "صورة الجروب" },
-  "فويس": { path: "audio.status", label: "الفويس والصوت" },
-  "صوت": { path: "audio.status", label: "الفويس والصوت" },
-  "فيديو": { path: "video.status", label: "الفيديو" },
 });
 
 /** النصوص اللي تتعدّل من «اعدادات زرف». */
 export const ZARF_TEXTS = Object.freeze({
-  "منشن": "mention.text",
   "رسالة": "finalMessage.text",
   "اسم-جروب": "group.newSubject",
   "وصف": "group.newDescription",
-  "كونتاكت-اسم": "contact.name",
-  "كونتاكت-رقم": "contact.number",
 });
 
 export function zarfFeature(word) {
@@ -195,21 +145,13 @@ const onOff = (value) => (value === "on" ? "🟢 شغّال" : "🔴 مقفول"
 
 export function zarfSummary(config) {
   const cfg = config || loadZarfConfig();
-  const media = (kind) => (hasZarfMedia(kind) ? "📎 متسجلة" : "✖ مفيش ملف");
   return [
     "✧━── ❝ 🩸 إعدادات الزرف ❞ ──━✧",
     "",
     `*كارت المطور:* ${onOff(cfg.card.status)}`,
-    `*التفاعل:* ${onOff(cfg.reaction.status)} ${cfg.reaction.emoji || ""}`,
+    `*صورة الجروب:* ${onOff(cfg.media.status)}`,
     `*اسم الجروب:* ${onOff(cfg.group.status)} — ${cfg.group.newSubject || "-"}`,
     `*وصف الجروب:* ${onOff(cfg.group.descStatus)}`,
-    `*المنشن:* ${onOff(cfg.mention.status)} — ${cfg.mention.text || "-"}`,
-    `*رسالة النهاية:* ${onOff(cfg.finalMessage.status)}`,
-    `*جهة الاتصال:* ${onOff(cfg.contact.status)} — ${cfg.contact.name || "-"}`,
-    `*صورة الجروب:* ${onOff(cfg.media.status)} — ${media("image")}`,
-    `*الفويس والصوت:* ${onOff(cfg.audio.status)} — فويس ${media("voice")} | صوت ${media("audio")}`,
-    `*الفيديو:* ${onOff(cfg.video.status)} — ${media("video")}`,
-    `*حماية البروفايل:* كل ${cfg.profile.minMinutesBetween} دقيقة، ${cfg.profile.maxPerDay} في اليوم`,
     "",
     "✧━── ❝ 𝑲𝒉𝒂𝒍𝒊𝒅 𝐯1 ❞ ──━✧",
   ].join("\n");
@@ -217,83 +159,57 @@ export function zarfSummary(config) {
 
 export function zarfHelp() {
   return [
-    "*التعديل (للمطور فقط):*",
-    "`{prefix}اعدادات زرف شغل <ميزة>`",
-    "`{prefix}اعدادات زرف اطفى <ميزة>`",
-    "`{prefix}اعدادات زرف <منشن|رسالة|اسم-جروب|وصف> <النص>`",
-    "`{prefix}اعدادات زرف صورة` ← رد على صورة",
+    "*المفاتيح (للمطور فقط):*",
+    "`{prefix}اعدادات زرف شغل <مفتاح>`",
+    "`{prefix}اعدادات زرف اطفى <مفتاح>`",
+    "",
+    "*المفاتيح:* كارت | صورة-جروب | اسم-جروب | وصف",
+    "",
+    "*تعديل النصوص:*",
+    "`{prefix}اعدادات زرف رسالة <نص الكارت>`",
+    "`{prefix}اعدادات زرف اسم-جروب <الاسم>`",
+    "`{prefix}اعدادات زرف وصف <الوصف>`",
+    "",
+    "*بروفايل البوت (أوامر، مش مفاتيح):*",
+    "`{prefix}اعدادات زرف صورة-جروب` ← رد على صورة (صورة الجروب)",
+    "`{prefix}اعدادات زرف صورة` ← رد على صورة (بروفايل البوت)",
     "`{prefix}اعدادات زرف اسم <اسم البروفايل>`",
     "`{prefix}اعدادات زرف بايو <نص الحالة>`",
-    "`{prefix}اعدادات زرف ابعت <صورة|فويس|صوت|فيديو>`",
     "`{prefix}اعدادات زرف انتظار <دقايق>` ← حاجز تغيير البروفايل",
-    "",
-    "*الميزات:* تفاعل | كارت | جروب | وصف | منشن | رسالة | كونتاكت | صورة-جروب | فويس | فيديو",
   ].join("\n");
 }
 
 // ---------------------------------------------------------------------------
-// 2) الميديا
+// 2) صورة الجروب
 // ---------------------------------------------------------------------------
 
-export function zarfMediaDir() {
-  return path.join(zarfDataDir(), "zarf");
+/** ملف صورة الجروب المحفوظة (بتتسجل مرة واحدة من أمر «اعدادات زرف صورة-جروب»). */
+export function zarfGroupPictureFile() {
+  return path.join(zarfDataDir(), "group.jpeg");
 }
 
-/** مكان الحفظ (بيتكتب فيه دايمًا). */
-export function zarfMediaPath(kind) {
-  const file = MEDIA_FILES[kind];
-  return file ? path.join(zarfMediaDir(), file) : null;
-}
-
-/** الملف الموجود فعلًا: الجديد الأول وبعده المسارات القديمة اللي كانت في الكود. */
-export function resolveZarfMediaPath(kind) {
-  const candidates = {
-    image: ["zarf/image.jpeg", "image.jpeg", "zarf/image.jpg"],
-    voice: ["zarf/voice.ogg"],
-    audio: ["zarf/audio.mp3", "AUDIO.mp3"],
-    video: ["zarf/video.mp4", "zarf.mp4"],
-  }[kind] || [];
-  for (const rel of candidates) {
-    const file = path.join(zarfDataDir(), rel);
-    if (fs.existsSync(file)) return file;
-  }
-  if (kind === "image") {
-    const shared = path.join(process.cwd(), "asta", "image.jpeg");
-    if (fs.existsSync(shared)) return shared;
-  }
-  return null;
-}
-
-export function hasZarfMedia(kind) {
-  return Boolean(resolveZarfMediaPath(kind));
-}
-
-export function readZarfMedia(kind) {
-  const file = resolveZarfMediaPath(kind);
-  if (!file) return null;
-  try {
-    return fs.readFileSync(file);
-  } catch {
-    return null;
-  }
-}
-
-export function saveZarfMedia(kind, buffer) {
-  const file = zarfMediaPath(kind);
-  if (!file) throw new Error("نوع ميديا غير معروف.");
+/** بيحفظ صورة الجروب اللي اختارها المطور، وبترجع المسار. */
+export function saveZarfGroupPicture(buffer) {
   if (!buffer || !buffer.length) throw new Error("الملف فاضي.");
+  const file = zarfGroupPictureFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, buffer);
   return file;
 }
 
-/** جسم رسالة واتساب المناسب للميديا المحفوظة. */
-export function zarfMediaMessage(kind, buffer, caption = "") {
-  if (!buffer) return null;
-  if (kind === "image") return { image: buffer, mimetype: "image/jpeg", ...(caption ? { caption } : {}) };
-  if (kind === "voice") return { audio: buffer, mimetype: "audio/ogg; codecs=opus", ptt: true };
-  if (kind === "audio") return { audio: buffer, mimetype: "audio/mpeg", ptt: false };
-  if (kind === "video") return { video: buffer, mimetype: "video/mp4" };
+/**
+ * الصورة اللي بتتحط صورة للجروب: المحفوظة الأول، ولو مفيش، صورة البوت نفسها.
+ * بيرجع المسار أو null لو مفيش أي صورة.
+ */
+export function zarfGroupPicturePath() {
+  const candidates = [
+    zarfGroupPictureFile(),
+    path.join(zarfDataDir(), "image.jpeg"),
+    path.join(process.cwd(), "asta", "image.jpeg"),
+  ];
+  for (const file of candidates) {
+    if (fs.existsSync(file)) return file;
+  }
   return null;
 }
 
@@ -301,21 +217,15 @@ export function zarfMediaMessage(kind, buffer, caption = "") {
 // 3) كارت المطور
 // ---------------------------------------------------------------------------
 
-function readDevelopers() {
+/** أعضاء الجروب اللي بيتعملهم منشن مع الكارت (نفس فكرة المنشن الجماعي). */
+export async function zarfMentionJids(sock, chatId) {
+  if (!String(chatId || "").endsWith("@g.us")) return [];
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(process.cwd(), "dashboard", "data", "developers.json"), "utf8"));
-    return (Array.isArray(raw?.developers) ? raw.developers : []).filter((d) => d && (d.name || d.alias));
+    const meta = await sock.groupMetadata(chatId);
+    return (meta?.participants || []).map((p) => p?.id).filter(Boolean);
   } catch {
     return [];
   }
-}
-
-function siteFrom(devs) {
-  for (const d of devs) {
-    const hit = (d.links || []).find((l) => /portfolio|website|site|موقع/i.test(String(l?.label || "")) && /^https?:\/\//i.test(String(l?.url || "")));
-    if (hit) return hit.url;
-  }
-  return DEFAULT_SITE;
 }
 
 export function zarfDashboardUrl() {
@@ -324,73 +234,47 @@ export function zarfDashboardUrl() {
   return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
 }
 
-/** رقم البوت نفسه (اللي بيتحط في لينك الإعدادات). */
+/** رقم البوت نفسه. */
 export function ownJid(sock) {
   const digits = String(sock?.user?.id || "").split("@")[0].split(":")[0].replace(/\D/g, "");
   return digits ? `${digits}@s.whatsapp.net` : "";
 }
 
-export function buildZarfCard({ config, botNumber } = {}) {
+/**
+ * كارت المطور: نفس نص الكارت اللي البوت بيبعته بالظبط (finalMessage)،
+ * من غير أي زراير ولا أي سطر زيادة. المنشن بيتحط على الرسالة نفسها.
+ */
+export function buildZarfCard({ config, mentions = [] } = {}) {
   const cfg = config || defaultZarfConfig();
-  const devs = readDevelopers();
   const channel = loadChannel();
-
-  const people = [];
-  const mentions = [];
-  for (const d of devs) {
-    const digits = String(d.whatsapp || "").replace(/\D/g, "");
-    const head = [`• *${d.name || d.alias}*`, d.alias && d.name ? `• ${d.alias}` : ""].filter(Boolean).join(" ");
-    people.push(digits ? `${head}\n  @${digits}` : head);
-    if (digits) mentions.push(`${digits}@s.whatsapp.net`);
-  }
-
-  const configured = String(cfg?.finalMessage?.text || "").trim();
-  const body = cfg?.finalMessage?.status === "on" && configured
-    ? configured
-    : [
-      "📌 𝕎𝕖𝕝𝕔𝕠𝕞𝕖 𝕥𝕠 『 𝐊𝐇𝐀𝐋𝐈𝐃 』 𝔹𝕠𝕥 🩸",
-      ...(people.length ? ["👥 *مطورين البوت*\n" + people.join("\n\n")] : []),
-      "╔═════════════════╗\n║ ⚠️ This number isn't\n║ a bot. Don't send\n║ commands or\n║ you will be blocked.\n╚═════════════════╝",
-    ].join("\n\n");
-
-  const ctas = [];
-  if (botNumber) {
-    const command = `${getPrefix()}اعدادات زرف`;
-    ctas.push({ label: "⚙️ إعدادات زرف", url: `https://wa.me/${botNumber}?text=${encodeURIComponent(command)}` });
-  }
-  ctas.push({ label: "🌐 موقعي الشخصي", url: siteFrom(devs) });
-  ctas.push({ label: "🖥️ لوحة التحكم", url: zarfDashboardUrl() });
-
+  const body = String(cfg?.finalMessage?.text || "").trim() || CARD_TEXT;
   const tail = channel.url ? `\n\n📢 قناة البوت: ${channel.url}` : "";
-  return { text: `${body}${tail}`, mentions, ctas: ctas.slice(0, 3) };
+  return {
+    text: `${body}${tail}`,
+    mentions: Array.isArray(mentions) ? mentions.filter(Boolean) : [],
+  };
 }
 
 /**
- * بيبعت كارت المطور بالزراير. بيرجع true لو اتبعت (بزراير أو نص).
- * لو `card.status` مقفول بيرجع false من غير ما يبعت حاجة.
+ * بيبعت كارت المطور كمنشن جماعي (كل أعضاء الجروب في mentionedJid).
+ * بيرجع true لو اتبعت. لو `card.status` مقفول بيرجع false من غير ما يبعت حاجة.
  */
-export async function sendZarfCard({ sock, jid, msg, config } = {}) {
+export async function sendZarfCard({ sock, jid, msg, config, mention = true } = {}) {
   const cfg = config || loadZarfConfig();
   if (cfg?.card?.status === "off") return false;
   const chatId = jid || msg?.key?.remoteJid;
   if (!chatId) return false;
 
-  const botNumber = ownJid(sock).split("@")[0];
-  const { text, mentions, ctas } = buildZarfCard({ config: cfg, botNumber });
+  const mentions = mention ? await zarfMentionJids(sock, chatId) : [];
+  const { text } = buildZarfCard({ config: cfg, mentions });
   const quoted = msg ? { quoted: msg } : {};
 
   try {
-    await createTransport().sendNative(sock, chatId, { text, footer: "Asta", ctas, mentions, card: buildCardInfo() }, quoted);
+    await sock.sendMessage(chatId, { text, mentions }, quoted);
     return true;
-  } catch {
-    const links = ctas.map((c) => `${c.label}: ${c.url}`).join("\n");
-    try {
-      await sock.sendMessage(chatId, { text: `${text}\n\n${links}`, mentions }, quoted);
-      return true;
-    } catch (err) {
-      console.error("[ZARF] card failed:", err?.message || err);
-      return false;
-    }
+  } catch (err) {
+    console.error("[ZARF] card failed:", err?.message || err);
+    return false;
   }
 }
 
@@ -489,12 +373,8 @@ export async function applyProfileStatus(sock, text) {
 export default {
   DEFAULT_SITE,
   DEFAULT_DASHBOARD,
-  MEDIA_KINDS,
-  MEDIA_LABELS,
-  MEDIA_WORDS,
   ZARF_FEATURES,
   ZARF_TEXTS,
-  mediaKind,
   defaultZarfConfig,
   mergeZarfConfig,
   zarfDataDir,
@@ -507,17 +387,14 @@ export default {
   zarfTextTarget,
   zarfSummary,
   zarfHelp,
-  zarfMediaDir,
-  zarfMediaPath,
-  resolveZarfMediaPath,
-  hasZarfMedia,
-  readZarfMedia,
-  saveZarfMedia,
-  zarfMediaMessage,
+  zarfGroupPictureFile,
+  saveZarfGroupPicture,
+  zarfGroupPicturePath,
   zarfDashboardUrl,
   ownJid,
   buildZarfCard,
   sendZarfCard,
+  zarfMentionJids,
   profileGuard,
   noteProfileChange,
   profileGuardMessage,

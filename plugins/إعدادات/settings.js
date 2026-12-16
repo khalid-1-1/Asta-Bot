@@ -9,10 +9,7 @@ import {
     zarfFeature,
     zarfTextTarget,
     sendZarfCard,
-    readZarfMedia,
-    zarfMediaMessage,
-    mediaKind,
-    MEDIA_LABELS,
+    saveZarfGroupPicture,
     profileGuard,
     noteProfileChange,
     profileGuardMessage,
@@ -68,8 +65,9 @@ const HELP = `
 const ZARF_HINT = `
 *الزرف (للمطور فقط):*
 \`{prefix}اعدادات زرف\`              → لوحة إعدادات الزرف كاملة
-\`{prefix}اعدادات زرف شغل <ميزة>\`   → تشغيل ميزة
-\`{prefix}اعدادات زرف اطفى <ميزة>\`  → قفل ميزة
+\`{prefix}اعدادات زرف شغل <مفتاح>\`  → تشغيل مفتاح
+\`{prefix}اعدادات زرف اطفى <مفتاح>\` → قفل مفتاح
+\`{prefix}اعدادات زرف صورة-جروب\`    → صورة الجروب (رد على صورة)
 \`{prefix}اعدادات زرف صورة\`         → صورة بروفايل البوت (رد على صورة)
 \`{prefix}اعدادات زرف اسم <نص>\`     → اسم البروفايل
 \`{prefix}اعدادات زرف بايو <نص>\`    → حالة البروفايل`;
@@ -126,20 +124,20 @@ async function zarfPanel({ sock, msg, args }) {
 
     if (!action) {
         const config = loadZarfConfig();
-        await sendZarfCard({ sock, jid: chatId, msg, config }).catch(() => {});
+        await sendZarfCard({ sock, jid: chatId, msg, config, mention: false }).catch(() => {});
         return reply(`${zarfSummary(config)}\n\n${zarfHelp()}`.trim());
     }
 
     if (action === "شغل" || action === "شغّل" || action === "تشغيل") {
         const feature = zarfFeature(word);
-        if (!feature) return reply("❗ ميزة غير معروفة.\n" + zarfHelp());
+        if (!feature) return reply("❗ مفتاح غير معروف.\n" + zarfHelp());
         setZarfValue(feature.path, "on");
         return reply(`✅ ${feature.label}: شغّال.`);
     }
 
     if (action === "اطفى" || action === "أطفى" || action === "ايقاف" || action === "إيقاف" || action === "قفل") {
         const feature = zarfFeature(word);
-        if (!feature) return reply("❗ ميزة غير معروفة.\n" + zarfHelp());
+        if (!feature) return reply("❗ مفتاح غير معروف.\n" + zarfHelp());
         setZarfValue(feature.path, "off");
         return reply(`🔴 ${feature.label}: مقفول.`);
     }
@@ -149,6 +147,13 @@ async function zarfPanel({ sock, msg, args }) {
         if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) return reply("❗ اكتب عدد دقايق بين 1 و 1440.");
         setZarfValue("profile.minMinutesBetween", minutes);
         return reply(`✅ حاجز تغيير البروفايل بقى ${minutes} دقيقة بين كل تغيير والتاني.`);
+    }
+
+    if (action === "صورة-جروب") {
+        const buffer = await repliedImage(msg);
+        if (!buffer || !buffer.length) return reply("❗ رد على الصورة اللي عايزها صورة للجروب واكتب: اعدادات زرف صورة-جروب");
+        saveZarfGroupPicture(buffer);
+        return reply("✅ صورة الجروب اتسجلت. بتتحط في أي جروب مفتاح «صورة-جروب» شغّال فيه.");
     }
 
     if (action === "صورة") {
@@ -179,14 +184,6 @@ async function zarfPanel({ sock, msg, args }) {
             change: () => applyProfileStatus(sock, value),
             done: "✅ حالة بروفايل البوت اتغيّرت.",
         });
-    }
-
-    if (action === "ابعت" || action === "بعت") {
-        const kind = mediaKind(word);
-        if (!kind) return reply("❗ اكتب نوع الميديا: صورة | فويس | صوت | فيديو");
-        const buffer = readZarfMedia(kind);
-        if (!buffer) return reply(`✖ مفيش ${MEDIA_LABELS[kind]} محفوظة.`);
-        return sock.sendMessage(chatId, zarfMediaMessage(kind, buffer), { quoted: msg });
     }
 
     const target = zarfTextTarget(action);

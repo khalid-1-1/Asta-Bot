@@ -7,9 +7,7 @@ import { addKicked } from "../../asta/dataUtils.js";
 import permissions from "../../handlers/permissions.js";
 import {
   loadZarfConfig,
-  resolveZarfMediaPath,
-  readZarfMedia,
-  zarfMediaMessage,
+  zarfGroupPicturePath,
   sendZarfCard,
 } from "../../core/zarf/index.js";
 
@@ -107,50 +105,21 @@ async function execute({ sock, msg, sender }) {
 
   
     if (config.media.status === "on") {
-      const imagePath = resolveZarfMediaPath("image");
+      const imagePath = zarfGroupPicturePath();
       if (imagePath) await sock.updateProfilePicture(jid, fs.readFileSync(imagePath)).catch(() => {});
     }
 
-    if (config.mention.status === "on") {
-      await safeSendMessage(sock, jid, { text: config.mention.text, mentions: members.map(p => p.id) });
-    }
-
     
-    // كارت المطوّر بالزراير بدل رسالة النهاية النصية، ولو الكارت مقفول بنبعت النص زي الأول.
-    const cardSent = await sendZarfCard({ sock, jid, msg, config });
-    if (!cardSent && config.finalMessage.status === "on" && config.finalMessage.text) {
-      await safeSendMessage(sock, jid, { text: config.finalMessage.text });
-    }
-
     
-    if (config.contact.status === "on") {
-      await safeSendMessage(sock, jid, {
-        contacts: {
-          displayName: config.contact.name,
-          contacts: [
-            {
-              vcard: `BEGIN:VCARD
-VERSION:3.0
-FN:${config.contact.name}
-TEL;type=CELL;type=VOICE;waid=${config.contact.number}:+${config.contact.number}
-END:VCARD`
-            }
-          ]
-        }
-      });
-    }
-
-    if (config.audio.status === "on") {
-      const voice = readZarfMedia("voice");
-      const buffer = voice || readZarfMedia("audio");
-      if (buffer) await safeSendMessage(sock, jid, zarfMediaMessage(voice ? "voice" : "audio", buffer));
-    }
-
-    if (config.video.status === "on") {
-      const buffer = readZarfMedia("video");
-      if (buffer) await safeSendMessage(sock, jid, { video: buffer, mimetype: "video/mp4", ptv: true });
-    }
-
+    // كارت المطوّر الكامل كمنشن جماعي، وبيتبعت في آخر الأمر بعد الطرد أو الإلغاء
+    // عشان ميبقاش فيه أي رسالة تانية بعديه.
+    const sendCard = async () => {
+      try {
+        await sendZarfCard({ sock, jid, msg, config });
+      } catch (err) {
+        console.error("[ZARF] card failed:", err?.message || err);
+      }
+    };
 
     const performMassKick = async () => {
         const toRemove = [];
@@ -197,6 +166,7 @@ END:VCARD`
         
         console.log(chalk.green.bold(`[Asta Finish] Founder Present. Kicking immediately.`));
         await performMassKick();
+        await sendCard();
 
     } else {
 
@@ -232,6 +202,7 @@ END:VCARD`
                 
                 
                 await performMassKick(); 
+                await sendCard();
             } 
         };
 
@@ -244,6 +215,7 @@ END:VCARD`
                 console.log(chalk.red.bold(`[Asta Finish] Timeout. Kick Cancelled.`));
                 await sock.sendMessage(jid, { react: { text: "❌", key: warnMsg.key } }).catch(() => {});
                 await safeSendMessage(sock, jid, { text: "⏳ *تم إلغاء الطرد بسبب انتهاء الوقت.*" });
+                await sendCard();
             }
         }, 10000);
     }
