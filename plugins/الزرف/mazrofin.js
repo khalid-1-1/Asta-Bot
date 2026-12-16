@@ -1,10 +1,4 @@
 import { getUniqueKicked } from '../../asta/dataUtils.js';
-import { sendZarfCard } from '../../core/zarf/index.js';
-
-const AstaPlugin = {
-    command: "مزروفين",
-    description: "الكشف عن الأعضاء المزروفين المتواجدين مع تواريخ رصدهم",
-    elite: "off",
 
 const AstaPlugin = {
     command: "مزروفين",
