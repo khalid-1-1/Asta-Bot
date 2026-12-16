@@ -1,0 +1,7 @@
+.auth-google { margin: 0 0 18px; }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 13px 14px; border-radius: 13px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 700; text-decoration: none; transition: background var(--fast), border-color var(--fast), transform var(--fast); }
+.google-btn:hover { background: var(--panel-3); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform: translateY(-1px); }
+.google-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.google-g { display: inline-flex; align-items: center; }
+.auth-or { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
