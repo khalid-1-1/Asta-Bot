@@ -95,7 +95,6 @@ async function execute({ sock, msg }) {
             { quoted: msg }
         );
 
-        // كارت المطوّر بالزراير
 
         // انتظار أمر "تحقق"
         const listenerHandler = async ({ messages }) => {
