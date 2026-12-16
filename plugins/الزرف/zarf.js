@@ -3,12 +3,7 @@ import { jidDecode } from "@whiskeysockets/baileys";
 import permissions from "../../handlers/permissions.js";
 import {
   loadZarfConfig,
-  resolveZarfMediaPath,
-  readZarfMedia,
-  saveZarfMedia,
-  zarfMediaMessage,
-  mediaKind,
-  MEDIA_LABELS,
+  zarfGroupPicturePath,
   sendZarfCard,
 } from "../../core/zarf/index.js";
 
@@ -20,57 +15,10 @@ async function safeSendMessage(sock, jid, message, options = {}) {
   }
 }
 
-// أوامر الميديا: «زرف احفظ صورة/فويس/صوت/فيديو» و«زرف ابعت ...»
-const MEDIA_ACTIONS = ["احفظ", "حفظ", "ابعت", "بعت"];
-
-function mediaNode(msg) {
-  return msg.message?.extendedTextMessage?.contextInfo?.quotedMessage || msg.message || null;
-}
-
-function pickNode(node, kind) {
-  if (!node) return null;
-  if (kind === "image") return node.imageMessage || null;
-  if (kind === "video") return node.videoMessage || null;
-  return node.audioMessage || null;
-}
-
-async function downloadNode(node, kind) {
-  const { downloadContentFromMessage } = await import("@whiskeysockets/baileys");
-  const type = kind === "image" ? "image" : kind === "video" ? "video" : "audio";
-  const stream = await downloadContentFromMessage(node, type);
-  const chunks = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  return Buffer.concat(chunks);
-}
-
-async function handleMedia({ sock, msg, jid, action, kindWord }) {
-  const reply = (text) => safeSendMessage(sock, jid, { text }, { quoted: msg });
-  const kind = mediaKind(kindWord);
-  if (!kind) return reply("❗ اكتب نوع الميديا: صورة | فويس | صوت | فيديو");
-
-  if (action === "احفظ" || action === "حفظ") {
-    const node = pickNode(mediaNode(msg), kind);
-    if (!node) return reply(`❗ ارد على ${MEDIA_LABELS[kind]} الأول واكتب الأمر تاني.`);
-    const buffer = await downloadNode(node, kind);
-    if (!buffer.length) return reply("❗ الملف فاضي، جرّب تاني.");
-    saveZarfMedia(kind, buffer);
-    return reply(`✅ ${MEDIA_LABELS[kind]} اتسجلت (${Math.max(1, Math.round(buffer.length / 1024))} كيلو).`);
-  }
-
-  const buffer = readZarfMedia(kind);
-  if (!buffer) return reply(`✖ مفيش ${MEDIA_LABELS[kind]} محفوظة. ارد على ${MEDIA_LABELS[kind]} واكتب: زرف احفظ ${kindWord}`);
-  return safeSendMessage(sock, jid, zarfMediaMessage(kind, buffer), { quoted: msg });
-}
-
-async function execute({ sock, msg, args = [] }) {
+async function execute({ sock, msg }) {
   const jid = msg.key.remoteJid;
   const botJid = (jidDecode(sock.user.id)?.user || sock.user.id.split("@")[0]) + "@s.whatsapp.net";
   const config = loadZarfConfig();
-
-  const action = String(args[0] || "").trim();
-  if (MEDIA_ACTIONS.includes(action)) {
-    return handleMedia({ sock, msg, jid, action, kindWord: String(args[1] || "").trim() });
-  }
 
   try {
     if (config.reaction.status === "on") {
@@ -102,45 +50,14 @@ async function execute({ sock, msg, args = [] }) {
       await sock.groupUpdateDescription(jid, config.group.newDescription).catch(() => {});
     }
 
+    // صورة الجروب: نفس صورة البوت.
     if (config.media.status === "on") {
-      const imagePath = resolveZarfMediaPath("image");
+      const imagePath = zarfGroupPicturePath();
       if (imagePath) await sock.updateProfilePicture(jid, fs.readFileSync(imagePath)).catch(() => {});
     }
 
-    if (config.contact.status === "on") {
-      await safeSendMessage(sock, jid, {
-        contacts: {
-          displayName: config.contact.name,
-          contacts: [
-            {
-              vcard: `BEGIN:VCARD
-VERSION:3.0
-FN:${config.contact.name}
-TEL;type=CELL;type=VOICE;waid=${config.contact.number}:+${config.contact.number}
-END:VCARD`,
-            },
-          ],
-        },
-      });
-    }
-
-    if (config.audio.status === "on") {
-      const voice = readZarfMedia("voice");
-      const buffer = voice || readZarfMedia("audio");
-      if (buffer) await safeSendMessage(sock, jid, zarfMediaMessage(voice ? "voice" : "audio", buffer));
-    }
-
-    if (config.video.status === "on") {
-      const buffer = readZarfMedia("video");
-      if (buffer) await safeSendMessage(sock, jid, { video: buffer, mimetype: "video/mp4", ptv: true });
-    }
-
-    // كارت المطوّر الكامل كمنشن جماعي بدل رسالة النهاية النصية. لو الكارت
-    // مقفول، بنبعت رسالة النهاية زي الأول.
-    const cardSent = await sendZarfCard({ sock, jid, msg, config });
-    if (!cardSent && config.finalMessage.status === "on" && config.finalMessage.text) {
-      await safeSendMessage(sock, jid, { text: config.finalMessage.text });
-    }
+    // كارت المطوّر الكامل كمنشن جماعي، وهو آخر حاجة بتتبعت في الأمر.
+    await sendZarfCard({ sock, jid, msg, config });
   } catch (err) {
     console.error(err);
   }
@@ -149,7 +66,7 @@ END:VCARD`,
 export const AstaPlugin = {
   command: "زرف",
   description: "امر غني عن التعريف",
-  usage: "زرف | زرف احفظ <صورة|فويس|صوت|فيديو> | زرف ابعت <النوع>",
+  usage: "زرف",
   elite: "off",
   group: true,
   prv: false,

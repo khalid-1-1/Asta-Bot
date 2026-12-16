@@ -9,10 +9,6 @@ import {
     zarfFeature,
     zarfTextTarget,
     sendZarfCard,
-    readZarfMedia,
-    zarfMediaMessage,
-    mediaKind,
-    MEDIA_LABELS,
     profileGuard,
     noteProfileChange,
     profileGuardMessage,
@@ -68,8 +64,8 @@ const HELP = `
 const ZARF_HINT = `
 *الزرف (للمطور فقط):*
 \`{prefix}اعدادات زرف\`              → لوحة إعدادات الزرف كاملة
-\`{prefix}اعدادات زرف شغل <ميزة>\`   → تشغيل ميزة
-\`{prefix}اعدادات زرف اطفى <ميزة>\`  → قفل ميزة
+\`{prefix}اعدادات زرف شغل <مفتاح>\`  → تشغيل مفتاح
+\`{prefix}اعدادات زرف اطفى <مفتاح>\` → قفل مفتاح
 \`{prefix}اعدادات زرف صورة\`         → صورة بروفايل البوت (رد على صورة)
 \`{prefix}اعدادات زرف اسم <نص>\`     → اسم البروفايل
 \`{prefix}اعدادات زرف بايو <نص>\`    → حالة البروفايل`;
@@ -132,14 +128,14 @@ async function zarfPanel({ sock, msg, args }) {
 
     if (action === "شغل" || action === "شغّل" || action === "تشغيل") {
         const feature = zarfFeature(word);
-        if (!feature) return reply("❗ ميزة غير معروفة.\n" + zarfHelp());
+        if (!feature) return reply("❗ مفتاح غير معروف.\n" + zarfHelp());
         setZarfValue(feature.path, "on");
         return reply(`✅ ${feature.label}: شغّال.`);
     }
 
     if (action === "اطفى" || action === "أطفى" || action === "ايقاف" || action === "إيقاف" || action === "قفل") {
         const feature = zarfFeature(word);
-        if (!feature) return reply("❗ ميزة غير معروفة.\n" + zarfHelp());
+        if (!feature) return reply("❗ مفتاح غير معروف.\n" + zarfHelp());
         setZarfValue(feature.path, "off");
         return reply(`🔴 ${feature.label}: مقفول.`);
     }
@@ -179,14 +175,6 @@ async function zarfPanel({ sock, msg, args }) {
             change: () => applyProfileStatus(sock, value),
             done: "✅ حالة بروفايل البوت اتغيّرت.",
         });
-    }
-
-    if (action === "ابعت" || action === "بعت") {
-        const kind = mediaKind(word);
-        if (!kind) return reply("❗ اكتب نوع الميديا: صورة | فويس | صوت | فيديو");
-        const buffer = readZarfMedia(kind);
-        if (!buffer) return reply(`✖ مفيش ${MEDIA_LABELS[kind]} محفوظة.`);
-        return sock.sendMessage(chatId, zarfMediaMessage(kind, buffer), { quoted: msg });
     }
 
     const target = zarfTextTarget(action);
