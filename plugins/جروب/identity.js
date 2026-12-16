@@ -12,7 +12,8 @@ export const AstaPlugin = {
   command: ["name", "img", "bio", "نسخه"],
   description: "تغيير اسم/صورة/وصف المجموعة + حفظ واستعادة نسخة كاملة منهم",
   elite: "off",
-  requiredLevel: "elite",
+  // مستوى النخبة بيتفحص جوه execute (تحت) بدل requiredLevel، عشان الرفض يرد على
+  // المستخدم بدل ما الأمر يفضل ساكت: denyExecution في messages.js مش بتبعت رسالة.
   group: true,
   prv: false,
   lock: "off",
@@ -121,6 +122,12 @@ export default {
 
     if (!groupJid.endsWith("@g.us")) {
       return reply("❌ هذا الأمر يعمل فقط داخل المجموعات.");
+    }
+
+    // نفس شرط «النخبة فأعلى» اللي كان متسجل في requiredLevel، بس هنا بقى بيرد
+    // على المستخدم لما يترفض، بدل ما الأمر يبان كأنه مش شغال.
+    if (Number(msg?.senderLevel ?? 0) < 1) {
+      return reply("🚫 أوامر اسم/وصف/صورة المجموعة للنخبة فأعلى.");
     }
 
     try {

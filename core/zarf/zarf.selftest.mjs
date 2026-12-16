@@ -40,7 +40,7 @@ const zarf = await import('./index.js');
 const { default: settingsCmd } = await import('../../plugins/إعدادات/settings.js');
 
 const resetZarf = () => {
-    for (const f of ['zarfConfig.json', 'zarfProfile.json']) {
+    for (const f of ['zarfConfig.json', 'zarfProfile.json', 'group.jpeg', 'image.jpeg']) {
         try { fs.rmSync(path.join(dataDir, f), { force: true }); } catch {}
     }
 };
@@ -185,12 +185,18 @@ await test('كارت المطوّر مقفول: مفيش أي رسالة بتت�
 });
 
 // ---------------------------------------------------------------- صورة الجروب
-await test('صورة الجروب: بتاخد صورة البوت، ولو مفيش صورة بترجع null', async () => {
+await test('صورة الجروب: بتتحفظ مرة واحدة وبعدها هي اللي بتتحط، ولو مفيش بتاخد صورة البوت', async () => {
     resetZarf();
     assert.strictEqual(zarf.zarfGroupPicturePath(), null);
-    const img = path.join(dataDir, 'image.jpeg');
-    fs.writeFileSync(img, Buffer.from('fake-bot-image'));
-    assert.strictEqual(zarf.zarfGroupPicturePath(), img);
+    const botImage = path.join(dataDir, 'image.jpeg');
+    fs.writeFileSync(botImage, Buffer.from('fake-bot-image'));
+    assert.strictEqual(zarf.zarfGroupPicturePath(), botImage, 'من غير صورة جروب محفوظة بياخد صورة البوت');
+
+    const saved = zarf.saveZarfGroupPicture(Buffer.from('fake-group-image'));
+    assert.strictEqual(saved, zarf.zarfGroupPictureFile());
+    assert.strictEqual(fs.readFileSync(saved, 'utf8'), 'fake-group-image');
+    assert.strictEqual(zarf.zarfGroupPicturePath(), saved, 'الصورة المحفوظة بتغلب صورة البوت');
+    assert.throws(() => zarf.saveZarfGroupPicture(Buffer.alloc(0)), /فاضي/);
 });
 
 // ---------------------------------------------------------------- حاجز البروفايل
@@ -301,6 +307,14 @@ await test('اعدادات زرف ابعت: أمر الميديا القديم �
     const dev = harness({ isHardcodedOwner: true, text: '.اعدادات زرف ابعت صورة' });
     await run(['زرف', 'ابعت', 'صورة'], dev);
     assert.match(dev.last(), /أمر فرعي غير معروف/);
+});
+
+await test('اعدادات زرف صورة-جروب: من غير صورة بيطلب رد على صورة ومش بيحفظ حاجة', async () => {
+    resetZarf();
+    const dev = harness({ isHardcodedOwner: true, text: '.اعدادات زرف صورة-جروب' });
+    await run(['زرف', 'صورة-جروب'], dev);
+    assert.match(dev.last(), /رد على الصورة/);
+    assert.strictEqual(fs.existsSync(zarf.zarfGroupPictureFile()), false);
 });
 
 await test('اعدادات زرف صورة: من غير صورة بيطلب رد على صورة ومش بيغيّر حاجة', async () => {

@@ -171,7 +171,8 @@ export function zarfHelp() {
     "`{prefix}اعدادات زرف وصف <الوصف>`",
     "",
     "*بروفايل البوت (أوامر، مش مفاتيح):*",
-    "`{prefix}اعدادات زرف صورة` ← رد على صورة",
+    "`{prefix}اعدادات زرف صورة-جروب` ← رد على صورة (صورة الجروب)",
+    "`{prefix}اعدادات زرف صورة` ← رد على صورة (بروفايل البوت)",
     "`{prefix}اعدادات زرف اسم <اسم البروفايل>`",
     "`{prefix}اعدادات زرف بايو <نص الحالة>`",
     "`{prefix}اعدادات زرف انتظار <دقايق>` ← حاجز تغيير البروفايل",
@@ -182,12 +183,27 @@ export function zarfHelp() {
 // 2) صورة الجروب
 // ---------------------------------------------------------------------------
 
+/** ملف صورة الجروب المحفوظة (بتتسجل مرة واحدة من أمر «اعدادات زرف صورة-جروب»). */
+export function zarfGroupPictureFile() {
+  return path.join(zarfDataDir(), "group.jpeg");
+}
+
+/** بيحفظ صورة الجروب اللي اختارها المطور، وبترجع المسار. */
+export function saveZarfGroupPicture(buffer) {
+  if (!buffer || !buffer.length) throw new Error("الملف فاضي.");
+  const file = zarfGroupPictureFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, buffer);
+  return file;
+}
+
 /**
- * صورة الجروب = نفس صورة البوت الموجودة على الديسك (مفيش حفظ صور في الزرف).
- * بيرجع المسار أو null لو مفيش صورة.
+ * الصورة اللي بتتحط صورة للجروب: المحفوظة الأول، ولو مفيش، صورة البوت نفسها.
+ * بيرجع المسار أو null لو مفيش أي صورة.
  */
 export function zarfGroupPicturePath() {
   const candidates = [
+    zarfGroupPictureFile(),
     path.join(zarfDataDir(), "image.jpeg"),
     path.join(process.cwd(), "asta", "image.jpeg"),
   ];
@@ -371,6 +387,8 @@ export default {
   zarfTextTarget,
   zarfSummary,
   zarfHelp,
+  zarfGroupPictureFile,
+  saveZarfGroupPicture,
   zarfGroupPicturePath,
   zarfDashboardUrl,
   ownJid,
