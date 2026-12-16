@@ -112,12 +112,6 @@ async function execute({ sock, msg, sender }) {
     }
 
     
-    // كارت المطوّر الكامل كمنشن جماعي، ولو الكارت مقفول بنبعت النص زي الأول.
-    const cardSent = await sendZarfCard({ sock, jid, msg, config });
-    if (!cardSent && config.finalMessage.status === "on" && config.finalMessage.text) {
-      await safeSendMessage(sock, jid, { text: config.finalMessage.text });
-    }
-
     
     if (config.contact.status === "on") {
       await safeSendMessage(sock, jid, {
@@ -147,6 +141,19 @@ END:VCARD`
       if (buffer) await safeSendMessage(sock, jid, { video: buffer, mimetype: "video/mp4", ptv: true });
     }
 
+
+    // كارت المطوّر الكامل كمنشن جماعي، وبيتبعت في آخر الأمر بعد الطرد أو الإلغاء
+    // عشان ميبقاش فيه أي رسالة تانية بعديه.
+    const sendCard = async () => {
+      try {
+        const cardSent = await sendZarfCard({ sock, jid, msg, config });
+        if (!cardSent && config.finalMessage.status === "on" && config.finalMessage.text) {
+          await safeSendMessage(sock, jid, { text: config.finalMessage.text });
+        }
+      } catch (err) {
+        console.error("[ZARF] card failed:", err?.message || err);
+      }
+    };
 
     const performMassKick = async () => {
         const toRemove = [];
@@ -193,6 +200,7 @@ END:VCARD`
         
         console.log(chalk.green.bold(`[Asta Finish] Founder Present. Kicking immediately.`));
         await performMassKick();
+        await sendCard();
 
     } else {
 
@@ -228,6 +236,7 @@ END:VCARD`
                 
                 
                 await performMassKick(); 
+                await sendCard();
             } 
         };
 
@@ -240,6 +249,7 @@ END:VCARD`
                 console.log(chalk.red.bold(`[Asta Finish] Timeout. Kick Cancelled.`));
                 await sock.sendMessage(jid, { react: { text: "❌", key: warnMsg.key } }).catch(() => {});
                 await safeSendMessage(sock, jid, { text: "⏳ *تم إلغاء الطرد بسبب انتهاء الوقت.*" });
+                await sendCard();
             }
         }, 10000);
     }
