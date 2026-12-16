@@ -499,25 +499,58 @@ async function saveAccountSettings(id) {
 
 /**
  * A card's overflow menu opens downward. On a phone the last card sits near the
- * bottom of the screen, so flip the list above the button when there is no room
- * below it. Measured after the list is shown, since display:none has no box.
+ * bottom of the screen, so the list flips above the button when there is no room
+ * below it. The card used to clip the list (overflow:hidden), which cut the menu
+ * off and hid it behind the next card; .account-card now lets it escape and the
+ * open card is lifted above its neighbours (see .account-card in style.css).
+ * Measured after the list is shown, since display:none has no box.
  */
+const CARD_MENU_GAP = 6;
+const CARD_MENU_EDGE = 12;
+
 function positionCardMenu(menu) {
     const list = menu.querySelector(".acct-menu-list");
-    if (!list) return;
-    menu.classList.remove("up");
+    const btn = menu.querySelector("[data-menu-toggle]");
+    const card = menu.closest(".account-card");
+    if (!list || !btn) return;
+    menu.classList.remove("up", "down");
+    list.style.removeProperty("max-height");
+    list.style.removeProperty("transform");
+    if (card) card.classList.add("menu-open");
+
+    const btnRect = btn.getBoundingClientRect();
+    const listHeight = list.offsetHeight;
+    const roomBelow = window.innerHeight - btnRect.bottom - CARD_MENU_GAP - CARD_MENU_EDGE;
+    const roomAbove = btnRect.top - CARD_MENU_GAP - CARD_MENU_EDGE;
+    // Downward by default; upward only when the button is near the bottom and
+    // the list has more room above it.
+    const up = listHeight > roomBelow && roomAbove > roomBelow;
+    menu.classList.add(up ? "up" : "down");
+
+    // Neither side fits (short screen): stay on the roomier side and scroll.
+    const room = Math.max(0, up ? roomAbove : roomBelow);
+    if (listHeight > room) list.style.maxHeight = `${Math.max(96, room)}px`;
+
+    // Keep the list inside the viewport on a narrow phone screen.
     const rect = list.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    if (spaceBelow < 12 && rect.top > 12) menu.classList.add("up");
+    let shift = 0;
+    if (rect.left < CARD_MENU_EDGE) shift = CARD_MENU_EDGE - rect.left;
+    else if (rect.right > window.innerWidth - CARD_MENU_EDGE) shift = window.innerWidth - CARD_MENU_EDGE - rect.right;
+    if (shift) list.style.transform = `translateX(${shift}px)`;
+}
+
+function closeCardMenu(menu) {
+    if (!menu) return;
+    menu.classList.remove("open", "up", "down");
+    const btn = menu.querySelector("[data-menu-toggle]");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+    const card = menu.closest(".account-card");
+    if (card) card.classList.remove("menu-open");
 }
 
 function closeAllCardMenus(except) {
     document.querySelectorAll(".acct-menu.open").forEach((m) => {
-        if (m !== except) {
-            m.classList.remove("open");
-            const btn = m.querySelector("[data-menu-toggle]");
-            if (btn) btn.setAttribute("aria-expanded", "false");
-        }
+        if (m !== except) closeCardMenu(m);
     });
 }
 
@@ -589,10 +622,12 @@ async function render() {
             const menu = toggle.closest(".acct-menu");
             const willOpen = menu && !menu.classList.contains("open");
             closeAllCardMenus(menu);
-            if (menu) {
-                menu.classList.toggle("open", willOpen);
-                toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
-                if (willOpen) positionCardMenu(menu);
+            if (menu && willOpen) {
+                menu.classList.add("open");
+                toggle.setAttribute("aria-expanded", "true");
+                positionCardMenu(menu);
+            } else if (menu) {
+                closeCardMenu(menu);
             }
             e.stopPropagation();
             return;
@@ -606,6 +641,11 @@ async function render() {
         handleAction(btn.getAttribute("data-action"), id, btn.tagName === "BUTTON" ? btn : null);
     });
     document.addEventListener("click", () => closeAllCardMenus(null));
+    // Rotation or a resized window changes which side has room for the menu.
+    window.addEventListener("resize", () => {
+        const open = document.querySelector(".acct-menu.open");
+        if (open) positionCardMenu(open);
+    });
 
     renderGrid();
     setStale(isStale);
