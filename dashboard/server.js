@@ -1,5 +1,4 @@
 
-
 import { resolvePublicPath } from "./lib/static-path.js";
 import http from "http";
 import fs from "fs";
@@ -2124,4 +2123,4 @@ export function stopDashboard() {
 
         setTimeout(resolve, 2000).unref?.();
     });
-                                                  }
+                                                        }
