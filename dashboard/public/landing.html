@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04050F">
+<title>Asta Bot | بوت واتساب عربي تديره من لوحة تحكم واحدة</title>
+<meta name="description" content="Asta Bot منصة عربية لتشغيل بوت واتساب: اعمل حساب، اربط رقمك بكود قصير بدل QR، وفعّل الأوامر في جروباتك، وتابع بوتك وإحصائياته من لوحة تحكم واحدة.">
+<link rel="canonical" href="https://astabot.indevs.in/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Asta Bot">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="Asta Bot | بوت واتساب عربي تديره من لوحة تحكم واحدة">
+<meta property="og:description" content="اربط رقم واتساب بكود قصير بدل QR، وفعّل الأوامر في جروباتك، وتابع بوتك من لوحة تحكم عربية.">
+<meta property="og:url" content="https://astabot.indevs.in/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Asta Bot | بوت واتساب عربي">
+<meta name="twitter:description" content="بوت واتساب لكل مستخدم، مع لوحة تحكم عربية للتحكم في الأوامر والإعدادات والإحصائيات.">
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/components.css">
+<link rel="stylesheet" href="/assets/landing.css">
+<script src="/assets/theme.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Asta Bot",
+  "alternateName": "أستا بوت",
+  "applicationCategory": "BusinessApplication",
+  "applicationSubCategory": "WhatsApp bot platform",
+  "operatingSystem": "Web",
+  "inLanguage": "ar",
+  "url": "https://astabot.indevs.in/",
+  "description": "منصة عربية لتشغيل بوت واتساب: حساب لكل مستخدم، ربط الرقم بكود قصير، ولوحة تحكم لإدارة البوت والأوامر والإعدادات والإحصائيات.",
+  "softwareVersion": "1.0.0",
+  "author": { "@type": "Person", "name": "Khalid Hisham" },
+  "featureList": [
+    "ربط واتساب بكود قصير بدل رمز QR",
+    "لوحة تحكم عربية من المتصفح",
+    "تفعيل وتعطيل الإضافات والأوامر",
+    "تخصيص هوية البوت: الاسم والصورة والألوان",
+    "إحصائيات وسجلات ومركز صحة وتنبيهات",
+    "عزل بيانات كل حساب عن باقي الحسابات"
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "ar",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "محتاج أكون مبرمج عشان أستخدم Asta Bot؟",
+      "acceptedAnswer": { "@type": "Answer", "text": "لا. كل حاجة بتتعمل من لوحة التحكم: تشغيل البوت وإيقافه، تغيير رمز الأوامر، تفعيل أو تعطيل الإضافات، وتخصيص هوية البوت." }
+    },
+    {
+      "@type": "Question",
+      "name": "إزاي أربط رقم واتساب بالبوت؟",
+      "acceptedAnswer": { "@type": "Answer", "text": "بتكتب رقمك بكود الدولة من صفحة واتساب في لوحة التحكم، فيظهر لك كود قصير تدخله في واتساب من الأجهزة المرتبطة ثم الربط برقم الهاتف. مش محتاج تمسح QR." }
+    },
+    {
+      "@type": "Question",
+      "name": "البوت بيرد في أي جروب؟",
+      "acceptedAnswer": { "@type": "Answer", "text": "البوت بيتجاهل الجروبات لحد ما تكتب فيها .on مرة واحدة، وبعدها يرد على الأوامر في الجروب ده. ولو كتبت .off بيتوقف فيه. الشات الخاص مش محتاج تفعيل." }
+    },
+    {
+      "@type": "Question",
+      "name": "بياناتي وبوتي مين يقدر يشوفهم؟",
+      "acceptedAnswer": { "@type": "Answer", "text": "لكل مستخدم بوت وبيانات منفصلة، والصلاحيات بتتحقق على السيرفر في كل طلب، فمفيش حساب يقدر يوصل لبيانات حساب تاني." }
+    },
+    {
+      "@type": "Question",
+      "name": "البوت رسمي من واتساب؟",
+      "acceptedAnswer": { "@type": "Answer", "text": "لا. البوتات دي بتشتغل عبر واتساب ويب، ودي طريقة غير رسمية، وواتساب ممكن يقيّد أي رقم يُستخدم بشكل مزعج. الأفضل تجرب على رقم ثانوي مش رقمك الأساسي." }
+    }
+  ]
+}
+</script>
+</head>
+<body class="lp">
+<header class="lp-header">
+  <div class="lp-wrap lp-header-inner">
+    <a class="lp-brand" href="/" aria-label="Asta Bot">
+      <span class="lp-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4.9v9.2L12 21.5l-8.5-4.9V7.4z"/><path d="M8.5 15.5L12 8l3.5 7.5M9.8 13h4.4"/></svg>
+      </span>
+      <span class="lp-brand-text">
+        <strong>Asta Bot</strong>
+        <small>بوت واتساب ولوحة تحكم</small>
+      </span>
+    </a>
+    <nav class="lp-nav" aria-label="أقسام الصفحة">
+      <a href="#about">إيه هو؟</a>
+      <a href="#features">المميزات</a>
+      <a href="#inside">جوه البوت</a>
+      <a href="#start">ابدأ إزاي</a>
+      <a href="#faq">أسئلة</a>
+    </nav>
+    <div class="lp-header-actions">
+      <a class="lp-btn lp-btn-ghost" href="/guide">دليل الاستخدام</a>
+      <a class="lp-btn lp-btn-solid" href="/login">تسجيل الدخول</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="lp-hero">
+    <div class="lp-wrap lp-hero-grid">
+      <div class="lp-hero-copy">
+        <p class="lp-eyebrow">منصة عربية لتشغيل بوتات واتساب</p>
+        <h1>بوت واتساب لكل مستخدم، بلوحة تحكم واحدة</h1>
+        <p class="lp-lead">
+          اعمل حساب، اربط رقم واتساب بكود قصير بدل رمز QR، وفعّل الأوامر في جروباتك.
+          من لوحة التحكم تشغّل بوتك وتوقفه، تختار رمز الأوامر، تفعّل الإضافات، وتتابع الحالة والإحصائيات والسجلات.
+        </p>
+        <div class="lp-cta">
+          <a class="lp-btn lp-btn-solid lp-btn-lg" href="/login">ابدأ من لوحة التحكم</a>
+          <a class="lp-btn lp-btn-ghost lp-btn-lg" href="/guide">اقرأ دليل الاستخدام</a>
+        </div>
+        <ul class="lp-points">
+          <li>بدون كود ولا إعداد سيرفر</li>
+          <li>عربي بالكامل مع ثيم داكن وفاتح</li>
+          <li>بيانات كل حساب معزولة عن التاني</li>
+        </ul>
+      </div>
+
+      <div class="lp-demo" aria-label="مثال لطريقة استخدام البوت في واتساب">
+        <div class="lp-demo-head">
+          <span class="lp-demo-dot"></span>
+          <span class="lp-demo-title">في جروب واتساب</span>
+        </div>
+        <div class="lp-chat">
+          <div class="lp-msg lp-msg-out">
+            <span class="lp-msg-text">.on</span>
+            <span class="lp-msg-meta">أنت</span>
+          </div>
+          <div class="lp-msg lp-msg-in">
+            <span class="lp-msg-text">Bot is On ✅️</span>
+            <span class="lp-msg-meta">البوت</span>
+          </div>
+          <div class="lp-msg lp-msg-out">
+            <span class="lp-msg-text">.اوامر</span>
+            <span class="lp-msg-meta">أنت</span>
+          </div>
+          <div class="lp-msg lp-msg-in">
+            <span class="lp-msg-text">قائمة الأوامر والرتب</span>
+            <span class="lp-msg-meta">البوت</span>
+          </div>
+        </div>
+        <p class="lp-demo-note">البوت بيتجاهل أي جروب لحد ما تكتب فيه <code>.on</code> مرة واحدة، و<code>.off</code> بيوقفه فيه.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="about">
+    <div class="lp-wrap">
+      <h2>إيه هو Asta Bot؟</h2>
+      <div class="lp-two">
+        <p>
+          Asta Bot بوت بيشتغل على رقم واتساب بتاعك. بتكتب له أمر في الشات أو في الجروب وهو ينفّذه ويرد عليك:
+          يحمّل فيديو أو صوت، يعمل ستيكر، يلعب معاكم لعبة، أو يساعدك تدير الجروب.
+        </p>
+        <p>
+          الفكرة إنه مش بوت واحد للكل: كل مستخدم له حساب وبوت وبيانات منفصلة، ورمز أوامر خاص بيه وإعدادات خاصة بيه،
+          وكل ده من لوحة تحكم في المتصفح، من الموبايل أو الكمبيوتر، بدون ما تكتب كود.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="features">
+    <div class="lp-wrap">
+      <h2>المميزات</h2>
+      <p class="lp-sub">كل اللي محتاجه لإدارة بوتك، في مكان واحد.</p>
+      <div class="lp-grid">
+        <article class="lp-card">
+          <span class="lp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>
+          <h3>ربط بكود بدل QR</h3>
+          <p>بتكتب رقمك بكود الدولة، وتاخد كود قصير تدخله في واتساب من «الأجهزة المرتبطة» ثم «الربط برقم الهاتف».</p>
+        </article>
+        <article class="lp-card">
+          <span class="lp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+          <h3>لوحة تحكم واحدة</h3>
+          <p>تشغيل وإيقاف وإعادة تشغيل البوت، وتغيير البادئة والوضع، ومتابعة الحالة والإحصائيات والسجلات.</p>
+        </article>
+        <article class="lp-card">
+          <span class="lp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5a2 2 0 014 0V6h3.5A1.5 1.5 0 0119 7.5V11h-2.5a2 2 0 100 4H19v3.5a1.5 1.5 0 01-1.5 1.5H14v-2.5a2 2 0 10-4 0V20H6.5A1.5 1.5 0 015 18.5V15h2.5a2 2 0 100-4H5V7.5A1.5 1.5 0 016.5 6H10z"/></svg></span>
+          <h3>تحكم في الأوامر</h3>
+          <p>تفعّل وتعطّل الإضافات، وتحدد لكل أمر مستوى الوصول والنطاق اللي يشتغل فيه.</p>
+        </article>
+        <article class="lp-card">
+          <span class="lp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0115 0"/></svg></span>
+          <h3>هوية البوت</h3>
+          <p>اسم وصورة وأيقونة وألوان وشكل وإطار للبوت، مع معاينة مباشرة قبل الحفظ.</p>
+        </article>
+        <article class="lp-card">
+          <span class="lp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></span>
+          <h3>عزل بين الحسابات</h3>
+          <p>كل مستخدم يشوف بوته وبس. ملكية البوت بتتحقق على السيرفر في كل طلب، مش من المتصفح.</p>
+        </article>
+        <article class="lp-card">
+          <span class="lp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13A4 4 0 0119 7"/></svg></span>
+          <h3>أدوار وصلاحيات</h3>
+          <p>مالك ومدير ومشاهد ومستخدم، وكل دور له صلاحيات محددة مفروضة في الباك إند.</p>
+        </article>
+        <article class="lp-card">
+          <span class="lp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg></span>
+          <h3>مراقبة وتنبيهات</h3>
+          <p>مركز صحة للبوت، تنبيهات، سجل تدقيق، وجدولة مهام ونسخ احتياطي من نفس اللوحة.</p>
+        </article>
+        <article class="lp-card">
+          <span class="lp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+          <h3>عربي وإنجليزي</h3>
+          <p>واجهة عربية RTL أولًا مع تبديل للإنجليزي، وثيم داكن وفاتح بيحترم إعداد الجهاز.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section lp-section-alt" id="inside">
+    <div class="lp-wrap">
+      <h2>اللي بيقدر يعمله في واتساب</h2>
+      <p class="lp-sub">أوامر جاهزة، وكل أمر بيبدأ بالرمز اللي تختاره. الافتراضي نقطة.</p>
+      <div class="lp-grid lp-grid-tight">
+        <article class="lp-card lp-card-flat">
+          <h3>إدارة الجروبات</h3>
+          <p>منشن للكل، طرد وترقية وخفض مشرفين، فتح وقفل الشات، ولينك الدعوة.</p>
+        </article>
+        <article class="lp-card lp-card-flat">
+          <h3>أدوات</h3>
+          <p>تحميل فيديو وصوت من المنصات الشهيرة، ستيكر من صورة أو فيديو، وتحويل النص لصوت.</p>
+        </article>
+        <article class="lp-card lp-card-flat">
+          <h3>ألعاب</h3>
+          <p>XO وشطرنج وحجر ورقة مقص وتخمين ورياضيات وقنبلة، للجروب أو للشات الخاص.</p>
+        </article>
+        <article class="lp-card lp-card-flat">
+          <h3>مكتبة صوتية</h3>
+          <p>القرآن الكريم بأصوات القراء، بالبحث بالاسم من داخل واتساب.</p>
+        </article>
+        <article class="lp-card lp-card-flat">
+          <h3>حماية للجروب</h3>
+          <p>تصفية الروابط المشبوهة والسبام والتكرار وجهات الاتصال.</p>
+        </article>
+        <article class="lp-card lp-card-flat">
+          <h3>بلاغات ودعم</h3>
+          <p>تبعت مشكلتك أو اقتراحك من واتساب أو من اللوحة وتوصل للمطور.</p>
+        </article>
+      </div>
+      <p class="lp-note">قائمة الأوامر الكاملة والرتب مشروحة في <a href="/guide">دليل الاستخدام</a>.</p>
+    </div>
+  </section>
+
+  <section class="lp-section" id="start">
+    <div class="lp-wrap">
+      <h2>ابدأ في أربع خطوات</h2>
+      <ol class="lp-steps">
+        <li>
+          <span class="lp-step-num">1</span>
+          <h3>اعمل حسابك</h3>
+          <p>اسم مستخدم وكلمة سر، وبوت جديد بيتجهّز لك تلقائيًا.</p>
+        </li>
+        <li>
+          <span class="lp-step-num">2</span>
+          <h3>اربط واتساب</h3>
+          <p>اكتب رقمك بكود الدولة، وهيظهر لك كود قصير.</p>
+        </li>
+        <li>
+          <span class="lp-step-num">3</span>
+          <h3>ادخل الكود</h3>
+          <p>من واتساب: الأجهزة المرتبطة، ربط جهاز، الربط برقم الهاتف.</p>
+        </li>
+        <li>
+          <span class="lp-step-num">4</span>
+          <h3>فعّل الجروب</h3>
+          <p>ضيف البوت للجروب واكتب فيه <code>.on</code> مرة واحدة.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="lp-section lp-section-alt" id="faq">
+    <div class="lp-wrap lp-narrow">
+      <h2>أسئلة شائعة</h2>
+      <details class="lp-faq">
+        <summary>محتاج أكون مبرمج عشان أستخدم Asta Bot؟</summary>
+        <p>لا. كل حاجة بتتعمل من لوحة التحكم: تشغيل البوت وإيقافه، تغيير رمز الأوامر، تفعيل أو تعطيل الإضافات، وتخصيص هوية البوت.</p>
+      </details>
+      <details class="lp-faq">
+        <summary>إزاي أربط رقم واتساب بالبوت؟</summary>
+        <p>بتكتب رقمك بكود الدولة من صفحة واتساب في لوحة التحكم، فيظهر لك كود قصير تدخله في واتساب من الأجهزة المرتبطة ثم الربط برقم الهاتف. مش محتاج تمسح QR.</p>
+      </details>
+      <details class="lp-faq">
+        <summary>البوت بيرد في أي جروب؟</summary>
+        <p>البوت بيتجاهل الجروبات لحد ما تكتب فيها <code>.on</code> مرة واحدة، وبعدها يرد على الأوامر في الجروب ده. ولو كتبت <code>.off</code> بيتوقف فيه. الشات الخاص مش محتاج تفعيل.</p>
+      </details>
+      <details class="lp-faq">
+        <summary>بياناتي وبوتي مين يقدر يشوفهم؟</summary>
+        <p>لكل مستخدم بوت وبيانات منفصلة، والصلاحيات بتتحقق على السيرفر في كل طلب، فمفيش حساب يقدر يوصل لبيانات حساب تاني.</p>
+      </details>
+      <details class="lp-faq">
+        <summary>البوت رسمي من واتساب؟</summary>
+        <p>لا. البوتات دي بتشتغل عبر واتساب ويب، ودي طريقة غير رسمية، وواتساب ممكن يقيّد أي رقم يُستخدم بشكل مزعج. الأفضل تجرب على رقم ثانوي مش رقمك الأساسي.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="lp-final">
+    <div class="lp-wrap lp-final-inner">
+      <h2>جاهز تجرّب بوتك؟</h2>
+      <p>سجّل من صفحة الدخول، وبوتك بيتجهّز تلقائيًا وتكمل على طول لربط واتساب.</p>
+      <div class="lp-cta lp-cta-center">
+        <a class="lp-btn lp-btn-solid lp-btn-lg" href="/login">تسجيل الدخول أو حساب جديد</a>
+        <a class="lp-btn lp-btn-ghost lp-btn-lg" href="/guide">دليل الاستخدام</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="lp-footer">
+  <div class="lp-wrap lp-footer-inner">
+    <div class="lp-footer-brand">
+      <strong>Asta Bot</strong>
+      <p>بوت واتساب عربي مع لوحة تحكم من المتصفح.</p>
+    </div>
+    <nav class="lp-footer-links" aria-label="روابط">
+      <a href="/login">تسجيل الدخول</a>
+      <a href="/guide">دليل الاستخدام</a>
+      <a href="https://github.com/khalid-1-1/Asta-Bot">المشروع على GitHub</a>
+    </nav>
+  </div>
+  <div class="lp-wrap lp-footer-legal">
+    <p>© 2026 Khalid Hisham. Asta Bot مش تابع لشركة WhatsApp أو Meta.</p>
+  </div>
+</footer>
+</body>
+</html>

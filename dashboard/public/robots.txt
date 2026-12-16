@@ -1,0 +1,27 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /system/
+Disallow: /login
+Disallow: /my
+Disallow: /my/
+Disallow: /accounts
+Disallow: /users
+Disallow: /account
+Disallow: /settings
+Disallow: /logs
+Disallow: /audit
+Disallow: /backups
+Disallow: /reports
+Disallow: /controls
+Disallow: /plugins
+Disallow: /commands
+Disallow: /developers
+Disallow: /dev-center
+Disallow: /health
+Disallow: /statistics
+Disallow: /alerts
+Disallow: /scheduler
+Disallow: /kb
+
+Sitemap: https://astabot.indevs.in/sitemap.xml
