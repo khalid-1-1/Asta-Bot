@@ -213,6 +213,8 @@ const MIME = {
     ".js": "text/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
     ".md": "text/markdown; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+    ".xml": "application/xml; charset=utf-8",
     ".svg": "image/svg+xml",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
@@ -221,7 +223,7 @@ const MIME = {
     ".ico": "image/x-icon",
 };
 const CACHEABLE_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".ico"]);
-const REVALIDATE_EXT = new Set([".js", ".css", ".html"]);
+const REVALIDATE_EXT = new Set([".js", ".css", ".html", ".txt", ".xml"]);
 
 let httpServer = null;
 let sessionStore = null;
@@ -1751,6 +1753,8 @@ function redirect(res, location) {
 
 function routePage(req, res, pathname) {
     if (pathname === "/guide") return servePage(res, "guide.html");
+    if (pathname === "/robots.txt") return serveStatic(res, path.join(PUBLIC_DIR, "robots.txt"));
+    if (pathname === "/sitemap.xml") return serveStatic(res, path.join(PUBLIC_DIR, "sitemap.xml"));
 
     const pageMap = {
         "/": "index.html",
@@ -1791,6 +1795,8 @@ function routePage(req, res, pathname) {
         const { session } = getSessionFromRequest(req);
         if (authStoreRef.getUser(session.username)?.mustChangePassword) return servePage(res, "change-password.html");
     }
+
+    if (pathname === "/" && !role) return servePage(res, "landing.html");
 
     if (USER_PAGES.has(pathname)) {
         if (!role) return redirect(res, "/login");
