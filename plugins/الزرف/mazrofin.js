@@ -5,6 +5,11 @@ const AstaPlugin = {
     command: "مزروفين",
     description: "الكشف عن الأعضاء المزروفين المتواجدين مع تواريخ رصدهم",
     elite: "off",
+
+const AstaPlugin = {
+    command: "مزروفين",
+    description: "الكشف عن الأعضاء المزروفين المتواجدين مع تواريخ رصدهم",
+    elite: "off",
     group: true,   
     prv: false,
     lock: "off",
@@ -19,7 +24,6 @@ async function execute({ sock, msg }) {
     try {
         groupMetadata = await sock.groupMetadata(chatId);
     } catch (e) {
-        await sendZarfCard({ sock, jid: chatId, msg });
         return await sock.sendMessage(chatId, { text: "❌ *فشل في جلب بيانات المجموعة، تأكد أن البوت مشرف.*" }, { quoted: msg });
     }
 
@@ -27,7 +31,6 @@ async function execute({ sock, msg }) {
     const kickedMap = getUniqueKicked(); 
     
     if (kickedMap.size === 0) {
-        await sendZarfCard({ sock, jid: chatId, msg });
         return await sock.sendMessage(chatId, { text: "✅ *قاعدة بيانات المزروفين فارغة حالياً.*" }, { quoted: msg });
     }
 
@@ -85,8 +88,6 @@ async function execute({ sock, msg }) {
         }, { quoted: msg });
     }
 
-    // كارت المطوّر بالزراير
-    await sendZarfCard({ sock, jid: chatId, msg });
 }
 
 export default { AstaPlugin, execute };
