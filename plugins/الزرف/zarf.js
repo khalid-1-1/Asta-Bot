@@ -1,102 +1,80 @@
-import fs from "fs";
-import { join } from "path";
+import fs from "node:fs";
 import { jidDecode } from "@whiskeysockets/baileys";
 import permissions from "../../handlers/permissions.js";
-import { getAccountDataDir } from "../../core/account/paths.js";
-
-const zarfDataDir = getAccountDataDir(join(process.cwd(), "asta", "data"));
-const sharedDefaultImagePath = join(process.cwd(), "asta", "image.jpeg");
-const accountImagePath = join(zarfDataDir, "image.jpeg");
-function resolveImagePath() {
-    return fs.existsSync(accountImagePath) ? accountImagePath : sharedDefaultImagePath;
-}
-const audioPath = join(zarfDataDir, "AUDIO.mp3");
-const dataDir = zarfDataDir;
-const videoPath = join(dataDir, "zarf.mp4"); 
-
-if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-
-export let zarfConfig = {
-  reaction: {
-    status: 'on',
-    emoji: '🩸'
-  },
-
-  group: {
-    status: 'on',
-    descStatus: 'on',
-    newSubject: '𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂',
-    newDescription: `𝑲𝒉𝒂𝒍𝒊𝒅 𝑶𝒘𝒏𝒔 𝒀𝒐𝒖𝒓 𝑨𝒓𝒆𝒂..🩸\n\n`
-  },
-
-  mention: {
-    status: 'on',
-    text: '𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂'
-  },
-
-  finalMessage: {
-    status: 'on',
-    text: `━━━━━━━━━━━━━━━━━
-
-📌 𝕎𝕖𝕝𝕔𝕠𝕞𝕖 𝕥𝕠 『 𝐊𝐇𝐀𝐋𝐈𝐃 』 𝔹𝕠𝕥 🩸
-
-╔═══════════════════╗
-║  🩸 𝔻𝕖𝕧𝕖𝕝𝕠𝕡𝕖𝕣 ℂ𝕒𝕣𝕕 🩸
-╠═══════════════════╣
-║ 🧾 ℕ𝕒𝕞𝕖 : 𝐊𝐇𝐀𝐋𝐈𝐃 👑 🩸
-║ 🎭 𝔸𝕝𝕚𝕒𝕤  :『 𝐊𝐔𝐑𝐀𝐌𝐀 』🕷
-║ 🎂 𝔸𝕘𝕖   : 𝐓𝐖𝐎 𝐍𝐔𝐌𝐁𝐄𝐑𝐒
-║ 🗣️ ℚ𝕦𝕠𝕥𝕖 : 𝐍𝐎 𝐋𝐈𝐌𝐈𝐓𝐒 🕶
-║ 💻 ℍ𝕠𝕓𝕓𝕪 : 𝐏𝐑𝐎𝐆𝐑𝐀𝐌𝐌𝐈𝐍𝐆 👨‍💻
-║ 🏙️ 𝔸𝕕𝕕𝕣𝕖𝕤𝕤 : 𝐄𝐆𝐘𝐏𝐓 🇪🇬
-╠═══════════════════╣
-║ ⚠️ 𝑇ℎ𝑖𝑠 𝑛𝑢𝑚𝑏𝑒𝑟 𝑖𝑠𝑛'𝑡 𝑎 𝑏𝑜𝑡.
-║ 𝐷𝑜𝑛'𝑡 𝑠𝑒𝑛𝑑 𝑐𝑜𝑚𝑚𝑎𝑛𝑑𝑠 𝑜𝑟 𝑦𝑜𝑢
-║ 𝑤𝑖𝑙𝑙 𝑏𝑒 𝑏𝑙𝑜𝑐𝑘𝑒𝑑.
-╚═══════════════════╝
-
-━━━━━━━━━━━━━━━━━`
-  },
-
-  contact: {
-    status: 'on',
-    name: "𝑲𝒉𝒂𝒍𝒊𝒅 𝑮𝒂𝒃𝒂𝒍𝒍𝒂𝒉",
-    number: "201000000000"
-  },
-
-  media: {
-    status: 'off',
-    image: 'image.jpeg'
-  },
-
-  audio: {
-    status: 'off',
-    file: 'Asta/sounds/AUDIO.mp3'
-  },
-
-  video: {
-    status: 'off',
-    file: 'Asta/data/zarf.mp4'
-  }
-};
+import {
+  loadZarfConfig,
+  resolveZarfMediaPath,
+  readZarfMedia,
+  saveZarfMedia,
+  zarfMediaMessage,
+  mediaKind,
+  MEDIA_LABELS,
+  sendZarfCard,
+} from "../../core/zarf/index.js";
 
 async function safeSendMessage(sock, jid, message, options = {}) {
-  try { 
-    await sock.sendMessage(jid, message, options); 
-  } catch (err) { 
-    if (err?.data === 429) await sock.sendMessage(jid, message, options); 
+  try {
+    await sock.sendMessage(jid, message, options);
+  } catch (err) {
+    if (err?.data === 429) await sock.sendMessage(jid, message, options);
   }
 }
 
-async function execute({ sock, msg, sender }) {
+// أوامر الميديا: «زرف احفظ صورة/فويس/صوت/فيديو» و«زرف ابعت ...»
+const MEDIA_ACTIONS = ["احفظ", "حفظ", "ابعت", "بعت"];
 
+function mediaNode(msg) {
+  return msg.message?.extendedTextMessage?.contextInfo?.quotedMessage || msg.message || null;
+}
+
+function pickNode(node, kind) {
+  if (!node) return null;
+  if (kind === "image") return node.imageMessage || null;
+  if (kind === "video") return node.videoMessage || null;
+  return node.audioMessage || null;
+}
+
+async function downloadNode(node, kind) {
+  const { downloadContentFromMessage } = await import("@whiskeysockets/baileys");
+  const type = kind === "image" ? "image" : kind === "video" ? "video" : "audio";
+  const stream = await downloadContentFromMessage(node, type);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+async function handleMedia({ sock, msg, jid, action, kindWord }) {
+  const reply = (text) => safeSendMessage(sock, jid, { text }, { quoted: msg });
+  const kind = mediaKind(kindWord);
+  if (!kind) return reply("❗ اكتب نوع الميديا: صورة | فويس | صوت | فيديو");
+
+  if (action === "احفظ" || action === "حفظ") {
+    const node = pickNode(mediaNode(msg), kind);
+    if (!node) return reply(`❗ ارد على ${MEDIA_LABELS[kind]} الأول واكتب الأمر تاني.`);
+    const buffer = await downloadNode(node, kind);
+    if (!buffer.length) return reply("❗ الملف فاضي، جرّب تاني.");
+    saveZarfMedia(kind, buffer);
+    return reply(`✅ ${MEDIA_LABELS[kind]} اتسجلت (${Math.max(1, Math.round(buffer.length / 1024))} كيلو).`);
+  }
+
+  const buffer = readZarfMedia(kind);
+  if (!buffer) return reply(`✖ مفيش ${MEDIA_LABELS[kind]} محفوظة. ارد على ${MEDIA_LABELS[kind]} واكتب: زرف احفظ ${kindWord}`);
+  return safeSendMessage(sock, jid, zarfMediaMessage(kind, buffer), { quoted: msg });
+}
+
+async function execute({ sock, msg, args = [] }) {
   const jid = msg.key.remoteJid;
   const botJid = (jidDecode(sock.user.id)?.user || sock.user.id.split("@")[0]) + "@s.whatsapp.net";
+  const config = loadZarfConfig();
+
+  const action = String(args[0] || "").trim();
+  if (MEDIA_ACTIONS.includes(action)) {
+    return handleMedia({ sock, msg, jid, action, kindWord: String(args[1] || "").trim() });
+  }
 
   try {
-
-    if (zarfConfig.reaction.status === "on") {
-      await safeSendMessage(sock, jid, { react: { text: zarfConfig.reaction.emoji, key: msg.key } });
+    if (config.reaction.status === "on") {
+      await safeSendMessage(sock, jid, { react: { text: config.reaction.emoji, key: msg.key } });
     }
 
     const meta = await sock.groupMetadata(jid);
@@ -105,7 +83,6 @@ async function execute({ sock, msg, sender }) {
     let demoteList = [], promoteList = [];
 
     for (const m of members) {
-
       if (m.admin && m.id !== botJid && permissions.isProtectedTarget(m.id)) continue;
       const isElite = await sock.isElite({ sock, id: m.id });
       if (m.admin && m.id !== botJid && !isElite) demoteList.push(m.id);
@@ -116,76 +93,75 @@ async function execute({ sock, msg, sender }) {
     if (promoteList.length) await sock.groupParticipantsUpdate(jid, promoteList, "promote").catch(() => {});
     if (!meta.announce) await sock.groupSettingUpdate(jid, "announcement").catch(() => {});
 
-    if (zarfConfig.group.status === "on" && zarfConfig.group.newSubject) {
-      await sock.groupUpdateSubject(jid, zarfConfig.group.newSubject).catch(() => {});
+    // اسم/وصف الجروب: التحديث بيتبعت بس لو القيمة مختلفة عن اللي موجودة،
+    // عشان مفيش تعديل متكرر من غير داعي على الجروب.
+    if (config.group.status === "on" && config.group.newSubject && meta.subject !== config.group.newSubject) {
+      await sock.groupUpdateSubject(jid, config.group.newSubject).catch(() => {});
+    }
+    if (config.group.descStatus === "on" && config.group.newDescription && String(meta.desc || "") !== config.group.newDescription) {
+      await sock.groupUpdateDescription(jid, config.group.newDescription).catch(() => {});
     }
 
-    if (zarfConfig.group.descStatus === "on" && zarfConfig.group.newDescription) {
-      await sock.groupUpdateDescription(jid, zarfConfig.group.newDescription).catch(() => {});
+    if (config.media.status === "on") {
+      const imagePath = resolveZarfMediaPath("image");
+      if (imagePath) await sock.updateProfilePicture(jid, fs.readFileSync(imagePath)).catch(() => {});
     }
 
-    if (zarfConfig.media.status === "on" && fs.existsSync(resolveImagePath())) {
-      await sock.updateProfilePicture(jid, fs.readFileSync(resolveImagePath())).catch(() => {});
-    }
-
-    if (zarfConfig.mention.status === "on") {
-      await safeSendMessage(sock, jid, { 
-        text: zarfConfig.mention.text, 
-        mentions: members.map(p => p.id) 
+    if (config.mention.status === "on") {
+      await safeSendMessage(sock, jid, {
+        text: config.mention.text,
+        mentions: members.map((p) => p.id),
       });
     }
 
-    
-    if (zarfConfig.finalMessage.status === "on") {
-      await safeSendMessage(sock, jid, { text: zarfConfig.finalMessage.text });
-    }
-
-    
-    if (zarfConfig.contact.status === "off") {
-     await safeSendMessage(sock, jid, {
-      contacts: {
-       displayName: zarfConfig.contact.name,
-         contacts: [
-          {
-            vcard: `BEGIN:VCARD
+    if (config.contact.status === "on") {
+      await safeSendMessage(sock, jid, {
+        contacts: {
+          displayName: config.contact.name,
+          contacts: [
+            {
+              vcard: `BEGIN:VCARD
 VERSION:3.0
-FN:${zarfConfig.contact.name}
-TEL;type=CELL;type=VOICE;waid=${zarfConfig.contact.number}:+${zarfConfig.contact.number}
-END:VCARD`
-           }
-         ]
-       }
-    });
-   }
-
-    if (zarfConfig.audio.status === "on" && fs.existsSync(audioPath)) {
-      await safeSendMessage(sock, jid, { 
-        audio: fs.readFileSync(audioPath), 
-        mimetype: "audio/mpeg" 
+FN:${config.contact.name}
+TEL;type=CELL;type=VOICE;waid=${config.contact.number}:+${config.contact.number}
+END:VCARD`,
+            },
+          ],
+        },
       });
     }
 
-    if (zarfConfig.video.status === "on" && fs.existsSync(videoPath)) {
-      await sock.sendMessage(jid, {
-        video: { url: videoPath }, 
-        mimetype: 'video/mp4',
-        ptv: true 
-      });
+    if (config.audio.status === "on") {
+      const voice = readZarfMedia("voice");
+      const buffer = voice || readZarfMedia("audio");
+      if (buffer) await safeSendMessage(sock, jid, zarfMediaMessage(voice ? "voice" : "audio", buffer));
     }
 
-  } catch (err) { 
-    console.error(err); 
+    if (config.video.status === "on") {
+      const buffer = readZarfMedia("video");
+      if (buffer) await safeSendMessage(sock, jid, { video: buffer, mimetype: "video/mp4", ptv: true });
+    }
+
+    // كارت المطوّر بالزراير بدل رسالة النهاية النصية. لو الكارت مقفول،
+    // بنبعت رسالة النهاية زي الأول.
+    const cardSent = await sendZarfCard({ sock, jid, msg, config });
+    if (!cardSent && config.finalMessage.status === "on" && config.finalMessage.text) {
+      await safeSendMessage(sock, jid, { text: config.finalMessage.text });
+    }
+  } catch (err) {
+    console.error(err);
   }
 }
 
 export const AstaPlugin = {
   command: "زرف",
   description: "امر غني عن التعريف",
-  elite: "off", 
-  group: true, 
-  prv: false, 
+  usage: "زرف | زرف احفظ <صورة|فويس|صوت|فيديو> | زرف ابعت <النوع>",
+  elite: "off",
+  group: true,
+  prv: false,
   lock: "off",
-  dev: "on"
+  dev: "on",
 };
 
 export default { AstaPlugin, execute };

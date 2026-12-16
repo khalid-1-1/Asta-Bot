@@ -1,4 +1,5 @@
 import { getUniqueKicked } from '../../asta/dataUtils.js';
+import { loadZarfConfig, sendZarfCard } from '../../core/zarf/index.js';
 
 const AstaPlugin = {
     command: "مزروفين",
@@ -18,6 +19,7 @@ async function execute({ sock, msg }) {
     try {
         groupMetadata = await sock.groupMetadata(chatId);
     } catch (e) {
+        await sendZarfCard({ sock, jid: chatId, msg, config: loadZarfConfig() });
         return await sock.sendMessage(chatId, { text: "❌ *فشل في جلب بيانات المجموعة، تأكد أن البوت مشرف.*" }, { quoted: msg });
     }
 
@@ -25,6 +27,7 @@ async function execute({ sock, msg }) {
     const kickedMap = getUniqueKicked(); 
     
     if (kickedMap.size === 0) {
+        await sendZarfCard({ sock, jid: chatId, msg, config: loadZarfConfig() });
         return await sock.sendMessage(chatId, { text: "✅ *قاعدة بيانات المزروفين فارغة حالياً.*" }, { quoted: msg });
     }
 
@@ -81,6 +84,9 @@ async function execute({ sock, msg }) {
             text: "مافي حد انزرف منك موجود هنا.." 
         }, { quoted: msg });
     }
+
+    // كارت المطوّر بالزراير
+    await sendZarfCard({ sock, jid: chatId, msg, config: loadZarfConfig() });
 }
 
 export default { AstaPlugin, execute };
