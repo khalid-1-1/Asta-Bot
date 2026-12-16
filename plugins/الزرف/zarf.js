@@ -107,13 +107,6 @@ async function execute({ sock, msg, args = [] }) {
       if (imagePath) await sock.updateProfilePicture(jid, fs.readFileSync(imagePath)).catch(() => {});
     }
 
-    if (config.mention.status === "on") {
-      await safeSendMessage(sock, jid, {
-        text: config.mention.text,
-        mentions: members.map((p) => p.id),
-      });
-    }
-
     if (config.contact.status === "on") {
       await safeSendMessage(sock, jid, {
         contacts: {
@@ -142,8 +135,8 @@ END:VCARD`,
       if (buffer) await safeSendMessage(sock, jid, { video: buffer, mimetype: "video/mp4", ptv: true });
     }
 
-    // كارت المطوّر بالزراير بدل رسالة النهاية النصية. لو الكارت مقفول،
-    // بنبعت رسالة النهاية زي الأول.
+    // كارت المطوّر الكامل كمنشن جماعي بدل رسالة النهاية النصية. لو الكارت
+    // مقفول، بنبعت رسالة النهاية زي الأول.
     const cardSent = await sendZarfCard({ sock, jid, msg, config });
     if (!cardSent && config.finalMessage.status === "on" && config.finalMessage.text) {
       await safeSendMessage(sock, jid, { text: config.finalMessage.text });

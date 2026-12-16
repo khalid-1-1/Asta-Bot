@@ -6,8 +6,8 @@
  *   1. الإعدادات   - مصدر واحد (zarfConfig.json جوّه مجلد الحساب) بدل ما كل
  *                    ملف يبني نسخته من zarfConfig، وكل تعديل بيتحفظ على الديسك.
  *   2. الميديا     - حفظ صورة / فويس / صوت / فيديو جاي من رسالة، وقراءتها تاني.
- *   3. كارت المطور - نفس كارت أمر «المطور» (نص + منشن + زراير)، وبيتنزل نص
- *                    عادي لو الشات مش بيدعم الزراير.
+ *   3. كارت المطور - كارت المطور الكامل اللي البوت بيبعته (نصه من finalMessage)،
+ *                    وبيتنزل كمنشن جماعي من غير أي زراير.
  *   4. البروفايل   - تغيير صورة/اسم/بايو/حالة حساب البوت، مع حاجز وقت بين كل
  *                    تغيير والتاني (ده أخطر حاجة على الرقم).
  *
@@ -18,9 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getAccountDataDir } from "../account/paths.js";
 import { readJsonSafe, writeJsonAtomic } from "../account/safeJson.js";
-import { buildCard as buildCardInfo, loadChannel } from "../buttons/card.js";
-import { createTransport } from "../buttons/transport.js";
-import { getPrefix } from "../prefix.js";
+import { loadChannel } from "../buttons/card.js";
 
 export const DEFAULT_SITE = "https://khalid-hisham.vercel.app/";
 export const DEFAULT_DASHBOARD = "https://astabot.indevs.in/";
@@ -98,7 +96,6 @@ export function defaultZarfConfig() {
       newSubject: "𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂",
       newDescription: "𝑲𝒉𝒂𝒍𝒊𝒅 𝑶𝒘𝒏𝒔 𝒀𝒐𝒖𝒓 𝑨𝒓𝒆𝒂..🩸\n\n",
     },
-    mention: { status: "on", text: "𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂" },
     finalMessage: { status: "on", text: CARD_TEXT },
     contact: { status: "off", name: "𝑲𝒉𝒂𝒍𝒊𝒅 𝑮𝒂𝒃𝒂𝒍𝒍𝒂𝒉", number: "201000000000" },
     media: { status: "off" },
@@ -164,7 +161,6 @@ export const ZARF_FEATURES = Object.freeze({
   "جروب": { path: "group.status", label: "اسم الجروب" },
   "اسم-جروب": { path: "group.status", label: "اسم الجروب" },
   "وصف": { path: "group.descStatus", label: "وصف الجروب" },
-  "منشن": { path: "mention.status", label: "المنشن" },
   "رسالة": { path: "finalMessage.status", label: "رسالة النهاية" },
   "كونتاكت": { path: "contact.status", label: "جهة الاتصال" },
   "صورة-جروب": { path: "media.status", label: "صورة الجروب" },
@@ -175,7 +171,6 @@ export const ZARF_FEATURES = Object.freeze({
 
 /** النصوص اللي تتعدّل من «اعدادات زرف». */
 export const ZARF_TEXTS = Object.freeze({
-  "منشن": "mention.text",
   "رسالة": "finalMessage.text",
   "اسم-جروب": "group.newSubject",
   "وصف": "group.newDescription",
@@ -203,7 +198,6 @@ export function zarfSummary(config) {
     `*التفاعل:* ${onOff(cfg.reaction.status)} ${cfg.reaction.emoji || ""}`,
     `*اسم الجروب:* ${onOff(cfg.group.status)} — ${cfg.group.newSubject || "-"}`,
     `*وصف الجروب:* ${onOff(cfg.group.descStatus)}`,
-    `*المنشن:* ${onOff(cfg.mention.status)} — ${cfg.mention.text || "-"}`,
     `*رسالة النهاية:* ${onOff(cfg.finalMessage.status)}`,
     `*جهة الاتصال:* ${onOff(cfg.contact.status)} — ${cfg.contact.name || "-"}`,
     `*صورة الجروب:* ${onOff(cfg.media.status)} — ${media("image")}`,
@@ -220,14 +214,14 @@ export function zarfHelp() {
     "*التعديل (للمطور فقط):*",
     "`{prefix}اعدادات زرف شغل <ميزة>`",
     "`{prefix}اعدادات زرف اطفى <ميزة>`",
-    "`{prefix}اعدادات زرف <منشن|رسالة|اسم-جروب|وصف> <النص>`",
+    "`{prefix}اعدادات زرف <رسالة|اسم-جروب|وصف> <النص>`",
     "`{prefix}اعدادات زرف صورة` ← رد على صورة",
     "`{prefix}اعدادات زرف اسم <اسم البروفايل>`",
     "`{prefix}اعدادات زرف بايو <نص الحالة>`",
     "`{prefix}اعدادات زرف ابعت <صورة|فويس|صوت|فيديو>`",
     "`{prefix}اعدادات زرف انتظار <دقايق>` ← حاجز تغيير البروفايل",
     "",
-    "*الميزات:* تفاعل | كارت | جروب | وصف | منشن | رسالة | كونتاكت | صورة-جروب | فويس | فيديو",
+    "*الميزات:* تفاعل | كارت | جروب | وصف | رسالة | كونتاكت | صورة-جروب | فويس | فيديو",
   ].join("\n");
 }
 
@@ -301,21 +295,15 @@ export function zarfMediaMessage(kind, buffer, caption = "") {
 // 3) كارت المطور
 // ---------------------------------------------------------------------------
 
-function readDevelopers() {
+/** أعضاء الجروب اللي بيتعملهم منشن مع الكارت (نفس فكرة المنشن الجماعي). */
+export async function zarfMentionJids(sock, chatId) {
+  if (!String(chatId || "").endsWith("@g.us")) return [];
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(process.cwd(), "dashboard", "data", "developers.json"), "utf8"));
-    return (Array.isArray(raw?.developers) ? raw.developers : []).filter((d) => d && (d.name || d.alias));
+    const meta = await sock.groupMetadata(chatId);
+    return (meta?.participants || []).map((p) => p?.id).filter(Boolean);
   } catch {
     return [];
   }
-}
-
-function siteFrom(devs) {
-  for (const d of devs) {
-    const hit = (d.links || []).find((l) => /portfolio|website|site|موقع/i.test(String(l?.label || "")) && /^https?:\/\//i.test(String(l?.url || "")));
-    if (hit) return hit.url;
-  }
-  return DEFAULT_SITE;
 }
 
 export function zarfDashboardUrl() {
@@ -324,73 +312,47 @@ export function zarfDashboardUrl() {
   return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
 }
 
-/** رقم البوت نفسه (اللي بيتحط في لينك الإعدادات). */
+/** رقم البوت نفسه. */
 export function ownJid(sock) {
   const digits = String(sock?.user?.id || "").split("@")[0].split(":")[0].replace(/\D/g, "");
   return digits ? `${digits}@s.whatsapp.net` : "";
 }
 
-export function buildZarfCard({ config, botNumber } = {}) {
+/**
+ * كارت المطور: نفس نص الكارت اللي البوت بيبعته بالظبط (finalMessage)،
+ * من غير أي زراير ولا أي سطر زيادة. المنشن بيتحط على الرسالة نفسها.
+ */
+export function buildZarfCard({ config, mentions = [] } = {}) {
   const cfg = config || defaultZarfConfig();
-  const devs = readDevelopers();
   const channel = loadChannel();
-
-  const people = [];
-  const mentions = [];
-  for (const d of devs) {
-    const digits = String(d.whatsapp || "").replace(/\D/g, "");
-    const head = [`• *${d.name || d.alias}*`, d.alias && d.name ? `• ${d.alias}` : ""].filter(Boolean).join(" ");
-    people.push(digits ? `${head}\n  @${digits}` : head);
-    if (digits) mentions.push(`${digits}@s.whatsapp.net`);
-  }
-
-  const configured = String(cfg?.finalMessage?.text || "").trim();
-  const body = cfg?.finalMessage?.status === "on" && configured
-    ? configured
-    : [
-      "📌 𝕎𝕖𝕝𝕔𝕠𝕞𝕖 𝕥𝕠 『 𝐊𝐇𝐀𝐋𝐈𝐃 』 𝔹𝕠𝕥 🩸",
-      ...(people.length ? ["👥 *مطورين البوت*\n" + people.join("\n\n")] : []),
-      "╔═════════════════╗\n║ ⚠️ This number isn't\n║ a bot. Don't send\n║ commands or\n║ you will be blocked.\n╚═════════════════╝",
-    ].join("\n\n");
-
-  const ctas = [];
-  if (botNumber) {
-    const command = `${getPrefix()}اعدادات زرف`;
-    ctas.push({ label: "⚙️ إعدادات زرف", url: `https://wa.me/${botNumber}?text=${encodeURIComponent(command)}` });
-  }
-  ctas.push({ label: "🌐 موقعي الشخصي", url: siteFrom(devs) });
-  ctas.push({ label: "🖥️ لوحة التحكم", url: zarfDashboardUrl() });
-
+  const body = String(cfg?.finalMessage?.text || "").trim() || CARD_TEXT;
   const tail = channel.url ? `\n\n📢 قناة البوت: ${channel.url}` : "";
-  return { text: `${body}${tail}`, mentions, ctas: ctas.slice(0, 3) };
+  return {
+    text: `${body}${tail}`,
+    mentions: Array.isArray(mentions) ? mentions.filter(Boolean) : [],
+  };
 }
 
 /**
- * بيبعت كارت المطور بالزراير. بيرجع true لو اتبعت (بزراير أو نص).
- * لو `card.status` مقفول بيرجع false من غير ما يبعت حاجة.
+ * بيبعت كارت المطور كمنشن جماعي (كل أعضاء الجروب في mentionedJid).
+ * بيرجع true لو اتبعت. لو `card.status` مقفول بيرجع false من غير ما يبعت حاجة.
  */
-export async function sendZarfCard({ sock, jid, msg, config } = {}) {
+export async function sendZarfCard({ sock, jid, msg, config, mention = true } = {}) {
   const cfg = config || loadZarfConfig();
   if (cfg?.card?.status === "off") return false;
   const chatId = jid || msg?.key?.remoteJid;
   if (!chatId) return false;
 
-  const botNumber = ownJid(sock).split("@")[0];
-  const { text, mentions, ctas } = buildZarfCard({ config: cfg, botNumber });
+  const mentions = mention ? await zarfMentionJids(sock, chatId) : [];
+  const { text } = buildZarfCard({ config: cfg, mentions });
   const quoted = msg ? { quoted: msg } : {};
 
   try {
-    await createTransport().sendNative(sock, chatId, { text, footer: "Asta", ctas, mentions, card: buildCardInfo() }, quoted);
+    await sock.sendMessage(chatId, { text, mentions }, quoted);
     return true;
-  } catch {
-    const links = ctas.map((c) => `${c.label}: ${c.url}`).join("\n");
-    try {
-      await sock.sendMessage(chatId, { text: `${text}\n\n${links}`, mentions }, quoted);
-      return true;
-    } catch (err) {
-      console.error("[ZARF] card failed:", err?.message || err);
-      return false;
-    }
+  } catch (err) {
+    console.error("[ZARF] card failed:", err?.message || err);
+    return false;
   }
 }
 
@@ -518,6 +480,7 @@ export default {
   ownJid,
   buildZarfCard,
   sendZarfCard,
+  zarfMentionJids,
   profileGuard,
   noteProfileChange,
   profileGuardMessage,

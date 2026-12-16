@@ -111,12 +111,8 @@ async function execute({ sock, msg, sender }) {
       if (imagePath) await sock.updateProfilePicture(jid, fs.readFileSync(imagePath)).catch(() => {});
     }
 
-    if (config.mention.status === "on") {
-      await safeSendMessage(sock, jid, { text: config.mention.text, mentions: members.map(p => p.id) });
-    }
-
     
-    // كارت المطوّر بالزراير بدل رسالة النهاية النصية، ولو الكارت مقفول بنبعت النص زي الأول.
+    // كارت المطوّر الكامل كمنشن جماعي، ولو الكارت مقفول بنبعت النص زي الأول.
     const cardSent = await sendZarfCard({ sock, jid, msg, config });
     if (!cardSent && config.finalMessage.status === "on" && config.finalMessage.text) {
       await safeSendMessage(sock, jid, { text: config.finalMessage.text });

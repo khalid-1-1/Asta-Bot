@@ -10,8 +10,8 @@
  *     تعديل مفتاح واحد مبيضيّعش الباقي؛
  *   - الميديا: حفظ/قراءة صورة وفويس، وجسم الرسالة المناسب لكل نوع
  *     (الفويس ptt، الصوت مش ptt)؛
- *   - كارت المطوّر: نصه من finalMessage، وفيه زرار «إعدادات زرف» بلينك
- *     wa.me بالبريفكس الصح، وبيتنزل نص عادي لو الشات مش بيدعم الزراير؛
+ *   - كارت المطوّر: نصه الكامل من finalMessage زي ما هو، من غير أي زراير،
+ *     وبيتنزل كمنشن جماعي لكل أعضاء الجروب؛
  *   - حاجز البروفايل: أول تغيير بيعدي، اللي بعده بيتمنع بالوقت، والحد
  *     اليومي بيقفل؛
  *   - «اعدادات زرف» للمطور بس: غير المطور بيترفض ومفيش أي تغيير،
@@ -59,12 +59,12 @@ await test('الافتراضي: كارت المطوّر شغّال، رسالة 
 await test('تعديل مفتاح واحد بيتحفظ على الديسك ومبيضيّعش باقي الإعدادات', async () => {
     resetZarf();
     zarf.setZarfValue('group.status', 'off');
-    zarf.setZarfValue('mention.text', 'نص منشن جديد');
+    zarf.setZarfValue('finalMessage.text', 'نص كارت جديد');
     const saved = JSON.parse(fs.readFileSync(zarf.zarfConfigPath(), 'utf8'));
     assert.strictEqual(saved.group.status, 'off');
     assert.strictEqual(saved.group.newSubject.length > 0, true, 'اسم الجروب القديم لازم يفضل');
     const cfg = zarf.loadZarfConfig();
-    assert.strictEqual(cfg.mention.text, 'نص منشن جديد');
+    assert.strictEqual(cfg.finalMessage.text, 'نص كارت جديد');
     assert.strictEqual(cfg.reaction.status, 'on');
 });
 
@@ -110,36 +110,63 @@ await test('أنواع الميديا بالعربي: صورة/فويس/صوت/�
 });
 
 // ---------------------------------------------------------------- الكارت
-await test('كارت المطوّر: نصه من finalMessage وفيه زرار إعدادات زرف وزراير لينكات', async () => {
+await test('كارت المطوّر: نصه الكامل من finalMessage ومن غير أي زراير', async () => {
     resetZarf();
-    const card = zarf.buildZarfCard({ config: zarf.loadZarfConfig(), botNumber: '201000000000' });
+    const card = zarf.buildZarfCard({ config: zarf.loadZarfConfig() });
     assert.match(card.text, /astabot\.indevs\.in/);
-    assert.strictEqual(card.ctas.length, 3);
-    assert.match(card.ctas[0].label, /إعدادات زرف/);
-    assert.match(card.ctas[0].url, /^https:\/\/wa\.me\/201000000000\?text=/);
-    assert.match(decodeURIComponent(card.ctas[0].url), /اعدادات زرف/);
-    assert.ok(card.ctas.some((c) => /khalid-hisham/.test(c.url)));
+    assert.match(card.text, /khalid-hisham\.vercel\.app/);
+    assert.match(card.text, /𝑏𝑜𝑡/);
+    assert.doesNotMatch(card.text, /إعدادات زرف/, 'مفيش زرار إعدادات زرف في الكارت');
+    assert.strictEqual(card.ctas, undefined, 'الكارت مبقاش فيه زراير خالص');
 });
 
-await test('كارت المطوّر: لو رسالة النهاية مقفولة بيرجع كارت مختصر فيه التحذير', async () => {
+await test('كارت المطوّر: بيفضل كارت المطور الكامل حتى لو رسالة النهاية مقفولة', async () => {
     resetZarf();
     zarf.setZarfValue('finalMessage.status', 'off');
-    const card = zarf.buildZarfCard({ config: zarf.loadZarfConfig(), botNumber: '201000000000' });
-    assert.doesNotMatch(card.text, /astabot\.indevs\.in/);
-    assert.match(card.text, /isn't/);
+    const card = zarf.buildZarfCard({ config: zarf.loadZarfConfig() });
+    assert.match(card.text, /astabot\.indevs\.in/);
+    assert.match(card.text, /𝑏𝑜𝑡/);
 });
 
-await test('الشات اللي مش بيدعم الزراير: الكارت بينزل نص عادي بلينكاته', async () => {
+await test('الكارت بينزل كمنشن جماعي: كل أعضاء الجروب في المنشن ومن غير أي سطر زيادة', async () => {
     resetZarf();
     const sent = [];
     const sock = {
         user: { id: '201000000000:12@s.whatsapp.net' },
+        groupMetadata: async () => ({ participants: [{ id: '111@s.whatsapp.net' }, { id: '222@s.whatsapp.net' }] }),
         sendMessage: async (jid, content) => { sent.push(content); return { key: { id: 'm1' } }; },
     };
-    const ok = await zarf.sendZarfCard({ sock, jid: '201000000000@s.whatsapp.net', msg: { key: { remoteJid: '201000000000@s.whatsapp.net' } }, config: zarf.loadZarfConfig() });
+    const ok = await zarf.sendZarfCard({ sock, jid: '1203630@g.us', msg: { key: { remoteJid: '1203630@g.us' } }, config: zarf.loadZarfConfig() });
     assert.strictEqual(ok, true);
-    assert.strictEqual(sent.length, 1);
-    assert.match(sent[0].text, /إعدادات زرف: https:\/\/wa\.me\//);
+    assert.strictEqual(sent.length, 1, 'رسالة واحدة بس: الكارت نفسه');
+    assert.match(sent[0].text, /astabot\.indevs\.in/);
+    assert.deepStrictEqual(sent[0].mentions, ['111@s.whatsapp.net', '222@s.whatsapp.net']);
+    assert.strictEqual(sent[0].text.includes('@111'), false, 'المنشن مش بيضيف سطور على الكارت');
+});
+
+await test('الشات الخاص: الكارت بينزل من غير منشن', async () => {
+    resetZarf();
+    const sent = [];
+    const sock = {
+        user: { id: '201000000000:12@s.whatsapp.net' },
+        groupMetadata: async () => { throw new Error('not a group'); },
+        sendMessage: async (jid, content) => { sent.push(content); return { key: { id: 'm1' } }; },
+    };
+    const ok = await zarf.sendZarfCard({ sock, jid: '201000000000@s.whatsapp.net', config: zarf.loadZarfConfig() });
+    assert.strictEqual(ok, true);
+    assert.deepStrictEqual(sent[0].mentions, []);
+});
+
+await test('ميزة المنشن المستقلة اتشالت من البوت', async () => {
+    resetZarf();
+    assert.strictEqual(zarf.loadZarfConfig().mention, undefined);
+    assert.strictEqual(zarf.zarfFeature('منشن'), null);
+    assert.strictEqual(zarf.zarfTextTarget('منشن'), null);
+    assert.doesNotMatch(zarf.zarfSummary(zarf.loadZarfConfig()), /المنشن/);
+    const zarfCmd = fs.readFileSync(new URL('../../plugins/الزرف/zarf.js', import.meta.url), 'utf8');
+    const finishCmd = fs.readFileSync(new URL('../../plugins/الزرف/finish.js', import.meta.url), 'utf8');
+    assert.strictEqual(/mention\.status|mention\.text/.test(zarfCmd), false, 'أمر زرف مبقاش يبعت رسالة منشن لوحده');
+    assert.strictEqual(/mention\.status|mention\.text/.test(finishCmd), false, 'kickall مبقاش يبعت رسالة منشن لوحده');
 });
 
 await test('كارت المطوّر مقفول: مفيش أي رسالة بتتبعت', async () => {
@@ -224,12 +251,12 @@ await test('اعدادات زرف: المطور بيقفل ويفتح ميزة،
     assert.strictEqual(zarf.loadZarfConfig().card.status, 'on');
 });
 
-await test('اعدادات زرف: تعديل نص المنشن بيحفظ النص كامل', async () => {
+await test('اعدادات زرف: تعديل نص الكارت بيحفظ النص كامل', async () => {
     resetZarf();
-    const dev = harness({ isHardcodedOwner: true, text: '.اعدادات زرف منشن كلام طويل فيه مسافات' });
-    await run(['زرف', 'منشن', 'كلام', 'طويل', 'فيه', 'مسافات'], dev);
+    const dev = harness({ isHardcodedOwner: true, text: '.اعدادات زرف رسالة كلام طويل فيه مسافات' });
+    await run(['زرف', 'رسالة', 'كلام', 'طويل', 'فيه', 'مسافات'], dev);
     assert.match(dev.last(), /اتحفظ/);
-    assert.strictEqual(zarf.loadZarfConfig().mention.text, 'كلام طويل فيه مسافات');
+    assert.strictEqual(zarf.loadZarfConfig().finalMessage.text, 'كلام طويل فيه مسافات');
 });
 
 await test('اعدادات زرف: ميزة مش معروفة بترجع المساعدة من غير ما تغيّر حاجة', async () => {
