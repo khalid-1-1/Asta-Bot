@@ -28,3 +28,14 @@ All variables are optional unless noted. Copy `.env.example` to `.env` and fill 
 | `FAJR_API_BASE` | Override the prayer times API base URL |
 
 The AI keys for `deepseek`, `groq` and `openai` reuse `DEEPSEEK_API_KEY`, `GROQ_API_KEY` and `OPENAI_API_KEY`.
+
+## Sign in with Google (all optional)
+
+| Variable | Needed for |
+| --- | --- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client from Google Cloud Console |
+| `GOOGLE_REDIRECT_URI` | The exact callback registered in Google Cloud, `https://<your-domain>/auth/google/callback` |
+| `GOOGLE_ALLOWED_EMAILS` | Comma-separated emails allowed to sign in, lowercase |
+| `GOOGLE_OWNER_USERNAME` | Existing dashboard user the Google login opens (default: the primary owner) |
+
+All four are optional and the login page is unchanged when they are empty. Setup steps are in [GOOGLE-SIGNIN.md](GOOGLE-SIGNIN.md).

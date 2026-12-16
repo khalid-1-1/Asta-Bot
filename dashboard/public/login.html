@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/assets/tokens.css">
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="stylesheet" href="/assets/components.css">
+<link rel="stylesheet" href="/assets/google-signin.css">
 <script src="/assets/theme.js"></script>
 <script src="/assets/icons.js"></script>
 <script src="/assets/bot-avatar.js"></script>
@@ -55,6 +56,14 @@
         <button type="button" role="tab" id="tabRegister" aria-selected="false" aria-controls="registerForm" data-i18n="s_registerTab"></button>
       </div>
       <div class="auth-error" id="err" role="alert" aria-live="polite"></div>
+
+      <div class="auth-google" id="googleBox" style="display:none;">
+        <a class="google-btn" id="googleBtn" href="/auth/google/start">
+          <span class="google-g" aria-hidden="true"><svg viewBox="0 0 48 48" width="18" height="18" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>
+          <span data-i18n="s_googleSignIn">تسجيل الدخول بجوجل</span>
+        </a>
+        <div class="auth-or"><span data-i18n="s_orPassword">أو باسم المستخدم وكلمة السر</span></div>
+      </div>
 
       <form id="loginForm" role="tabpanel" aria-labelledby="tabLogin">
         <div class="auth-field">
@@ -202,6 +211,13 @@
 
   window.AstaI18n.extend("ar", {
     s_forgotLink: "نسيت كلمة السر؟", s_reportLink: "إبلاغ عن مشكلة",
+    s_googleSignIn: "تسجيل الدخول بجوجل", s_orPassword: "أو باسم المستخدم وكلمة السر",
+    s_gDenied: "ألغيت تسجيل الدخول بجوجل. جرّب تاني أو ادخل باسم المستخدم.",
+    s_gState: "انتهت صلاحية محاولة الدخول. اضغط زر جوجل تاني.",
+    s_gFailed: "معرفناش نكمّل تسجيل الدخول بجوجل دلوقتي. جرّب تاني أو ادخل باسم المستخدم.",
+    s_gNotAllowed: "الإيميل اللي دخلت بيه مش مسموح له بالدخول للوحة. كلّم المطور.",
+    s_gNoAccount: "الإيميل مسموح، بس حساب المطور مش موجود في اللوحة. ادخل باسم المستخدم.",
+    s_gBlocked: "محاولات كتير في وقت قصير. استنى شوية وجرّب تاني.",
     s_forgotTitle: "نسيت كلمة السر",
     s_forgotHelp: "اكتب اسم المستخدم ووسيلة تواصل (رقم واتساب أو يوزر تيليجرام). طلبك هيوصل للمطور، وبعد ما يتأكد إنك صاحب الحساب هيبعتلك كلمة سر مؤقتة. غيّرها أول ما تدخل.",
     s_repTitle: "إبلاغ عن مشكلة", s_repHelp: "اشرح المشكلة اللي واجهتك وهتوصل للمطور مباشرة.",
@@ -215,6 +231,13 @@
   });
   window.AstaI18n.extend("en", {
     s_forgotLink: "Forgot your password?", s_reportLink: "Report a problem",
+    s_googleSignIn: "Sign in with Google", s_orPassword: "Or with your username and password",
+    s_gDenied: "Google sign-in was cancelled. Try again or sign in with your username.",
+    s_gState: "That sign-in attempt expired. Press the Google button again.",
+    s_gFailed: "Google sign-in could not be completed right now. Try again or sign in with your username.",
+    s_gNotAllowed: "That Google email is not allowed to open this dashboard. Ask the developer.",
+    s_gNoAccount: "That email is allowed, but the developer account is missing. Sign in with your username.",
+    s_gBlocked: "Too many attempts in a short time. Wait a moment and try again.",
     s_forgotTitle: "Forgot your password",
     s_forgotHelp: "Enter your username and a way to reach you (WhatsApp number or Telegram username). Your request goes to the developer, who will send you a temporary password once they are sure the account is yours. Change it as soon as you sign in.",
     s_repTitle: "Report a problem", s_repHelp: "Describe what went wrong. It goes straight to the developer.",
@@ -280,6 +303,22 @@
   });
 
   applyI18n();
+
+  var googleErrors = { denied: "s_gDenied", state: "s_gState", not_allowed: "s_gNotAllowed", no_account: "s_gNoAccount", blocked: "s_gBlocked", failed: "s_gFailed" };
+  (function googleBoot() {
+    var box = $("googleBox");
+    fetch("/auth/google/status", { credentials: "same-origin" }).then(function (r) {
+      return r.json();
+    }).then(function (d) {
+      if (d && d.enabled) box.style.display = "block";
+    }).catch(function () {  });
+    var code = new URLSearchParams(window.location.search).get("google");
+    if (!code) return;
+    showErr(t(googleErrors[code] || "s_gFailed"));
+    try {
+      window.history.replaceState(null, "", window.location.pathname);
+    } catch (e) {  }
+  })();
 
   $("loginForm").addEventListener("submit", async function (e) {
     e.preventDefault();
