@@ -115,7 +115,7 @@ async function execute({ sock, msg, sender }) {
     // عشان ميبقاش فيه أي رسالة تانية بعديه.
     const sendCard = async () => {
       try {
-        await sendZarfCard({ sock, jid, msg, config });
+        await sendZarfCard({ sock, jid, msg });
       } catch (err) {
         console.error("[ZARF] card failed:", err?.message || err);
       }

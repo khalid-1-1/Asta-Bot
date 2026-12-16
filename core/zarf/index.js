@@ -6,8 +6,8 @@
  *   1. الإعدادات   - مصدر واحد (zarfConfig.json جوّه مجلد الحساب) بدل ما كل
  *                    ملف يبني نسخته من zarfConfig، وكل تعديل بيتحفظ على الديسك.
  *   2. صورة الجروب - نفس صورة البوت، بتتحط صورة للجروب لما الميزة تكون شغالة.
- *   3. كارت المطور - كارت المطور الكامل اللي البوت بيبعته (نصه من finalMessage)،
- *                    وبيتنزل كمنشن جماعي من غير أي زراير.
+ *   3. كارت المطور - اللي أوامر الزرف بتبعته: نفس كارت أمر «المطور»
+ *                    بالظبط (core/developers)، بمنشن المطورين وزراير اللوحة.
  *   4. البروفايل   - تغيير صورة/اسم/بايو/حالة حساب البوت، مع حاجز وقت بين كل
  *                    تغيير والتاني (ده أخطر حاجة على الرقم).
  *
@@ -18,39 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getAccountDataDir } from "../account/paths.js";
 import { readJsonSafe, writeJsonAtomic } from "../account/safeJson.js";
-import { loadChannel } from "../buttons/card.js";
-
-export const DEFAULT_SITE = "https://khalid-hisham.vercel.app/";
-export const DEFAULT_DASHBOARD = "https://astabot.indevs.in/";
-
-// ---------------------------------------------------------------------------
-// 1) الإعدادات
-// ---------------------------------------------------------------------------
-
-const CARD_TEXT = `━━━━━━━━━━━━━━━━━
-
-📌 𝕎𝕖𝕝𝕔𝕠𝕞𝕖 𝕥𝕠 『 𝐊𝐇𝐀𝐋𝐈𝐃 』 𝔹𝕠𝕥 🩸
-
-╔═══════════════════╗
-║  🩸 𝔻𝕖𝕧𝕖𝕝𝕠𝕡𝕖𝕣 ℂ𝕒𝕣𝕕 🩸
-╠═══════════════════╣
-║ 🧾 ℕ𝕒𝕞𝕖 : 𝐊𝐇𝐀𝐋𝐈𝐃 👑 🩸
-║ 🎭 𝔸𝕝𝕚𝕒𝕤  :『 𝐊𝐔𝐑𝐀𝐌𝐀 』🕷
-║ 🎂 𝔸𝕘𝕖   : 𝐓𝐖𝐎 𝐍𝐔𝐌𝐁𝐄𝐑𝐒
-║ 🗣️ ℚ𝕦𝕠𝕥𝕖 : 𝐍𝐎 𝐋𝐈𝐌𝐈𝐓𝐒 🕶
-║ 💻 ℍ𝕠𝕓𝕓𝕪 : 𝐏𝐑𝐎𝐆𝐑𝐀𝐌𝐌𝐈𝐍𝐆 👨‍💻
-║ 🏙️ 𝔸𝕕𝕕𝕣𝕖𝕤𝕤 : 𝐄𝐆𝐘𝐏𝐓 🇪🇬
-╠═══════════════════╣
-║https://astabot.indevs.in/
-║
-║https://khalid-hisham.vercel.app
-║
-║ ⚠️ 𝑇ℎ𝑖𝑠 𝑛𝑢𝑚𝑏𝑒𝑟 𝑖𝑠𝑛'𝑡 𝑎 𝑏𝑜𝑡.
-║ 𝐷𝑜𝑛'𝑡 𝑠𝑒𝑛𝑑 𝑐𝑜𝑚𝑚𝑎𝑛𝑑𝑠 𝑜𝑟 𝑦𝑜𝑢
-║ 𝑤𝑖𝑙𝑙 𝑏𝑒 𝑏𝑙𝑜𝑐𝑘𝑒𝑑.
-╚═══════════════════╝
-
-━━━━━━━━━━━━━━━━━`;
+import { sendDeveloperCard } from "../developers/index.js";
 
 export function defaultZarfConfig() {
   return {
@@ -62,7 +30,6 @@ export function defaultZarfConfig() {
       newSubject: "𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂",
       newDescription: "𝑲𝒉𝒂𝒍𝒊𝒅 𝑶𝒘𝒏𝒔 𝒀𝒐𝒖𝒓 𝑨𝒓𝒆𝒂..🩸\n\n",
     },
-    finalMessage: { text: CARD_TEXT },
     media: { status: "off" },
     // حاجز تغيير البروفايل: ده اللي بيحمي الرقم من التقييد
     profile: { minMinutesBetween: 10, maxPerDay: 5 },
@@ -128,7 +95,6 @@ export const ZARF_FEATURES = Object.freeze({
 
 /** النصوص اللي تتعدّل من «اعدادات زرف». */
 export const ZARF_TEXTS = Object.freeze({
-  "رسالة": "finalMessage.text",
   "اسم-جروب": "group.newSubject",
   "وصف": "group.newDescription",
 });
@@ -166,7 +132,6 @@ export function zarfHelp() {
     "*المفاتيح:* كارت | صورة-جروب | اسم-جروب | وصف",
     "",
     "*تعديل النصوص:*",
-    "`{prefix}اعدادات زرف رسالة <نص الكارت>`",
     "`{prefix}اعدادات زرف اسم-جروب <الاسم>`",
     "`{prefix}اعدادات زرف وصف <الوصف>`",
     "",
@@ -217,23 +182,6 @@ export function zarfGroupPicturePath() {
 // 3) كارت المطور
 // ---------------------------------------------------------------------------
 
-/** أعضاء الجروب اللي بيتعملهم منشن مع الكارت (نفس فكرة المنشن الجماعي). */
-export async function zarfMentionJids(sock, chatId) {
-  if (!String(chatId || "").endsWith("@g.us")) return [];
-  try {
-    const meta = await sock.groupMetadata(chatId);
-    return (meta?.participants || []).map((p) => p?.id).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-export function zarfDashboardUrl() {
-  const raw = String(process.env.PUBLIC_URL || "").trim();
-  if (!raw) return DEFAULT_DASHBOARD;
-  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-}
-
 /** رقم البوت نفسه. */
 export function ownJid(sock) {
   const digits = String(sock?.user?.id || "").split("@")[0].split(":")[0].replace(/\D/g, "");
@@ -241,37 +189,18 @@ export function ownJid(sock) {
 }
 
 /**
- * كارت المطور: نفس نص الكارت اللي البوت بيبعته بالظبط (finalMessage)،
- * من غير أي زراير ولا أي سطر زيادة. المنشن بيتحط على الرسالة نفسها.
- */
-export function buildZarfCard({ config, mentions = [] } = {}) {
-  const cfg = config || defaultZarfConfig();
-  const channel = loadChannel();
-  const body = String(cfg?.finalMessage?.text || "").trim() || CARD_TEXT;
-  const tail = channel.url ? `\n\n📢 قناة البوت: ${channel.url}` : "";
-  return {
-    text: `${body}${tail}`,
-    mentions: Array.isArray(mentions) ? mentions.filter(Boolean) : [],
-  };
-}
-
-/**
- * بيبعت كارت المطور كمنشن جماعي (كل أعضاء الجروب في mentionedJid).
+ * كارت المطور اللي كل أوامر الزرف بتبعته: نفس كارت أمر «المطور» بالظبط،
+ * من نفس الباني (core/developers) - مش نسخة تانية من النص.
  * بيرجع true لو اتبعت. لو `card.status` مقفول بيرجع false من غير ما يبعت حاجة.
  */
-export async function sendZarfCard({ sock, jid, msg, config, mention = true } = {}) {
-  const cfg = config || loadZarfConfig();
+export async function sendZarfCard({ sock, jid, msg } = {}) {
+  const cfg = loadZarfConfig();
   if (cfg?.card?.status === "off") return false;
   const chatId = jid || msg?.key?.remoteJid;
   if (!chatId) return false;
 
-  const mentions = mention ? await zarfMentionJids(sock, chatId) : [];
-  const { text } = buildZarfCard({ config: cfg, mentions });
-  const quoted = msg ? { quoted: msg } : {};
-
   try {
-    await sock.sendMessage(chatId, { text, mentions }, quoted);
-    return true;
+    return await sendDeveloperCard({ sock, chatId, quoted: msg });
   } catch (err) {
     console.error("[ZARF] card failed:", err?.message || err);
     return false;
@@ -371,8 +300,6 @@ export async function applyProfileStatus(sock, text) {
 }
 
 export default {
-  DEFAULT_SITE,
-  DEFAULT_DASHBOARD,
   ZARF_FEATURES,
   ZARF_TEXTS,
   defaultZarfConfig,
@@ -390,11 +317,8 @@ export default {
   zarfGroupPictureFile,
   saveZarfGroupPicture,
   zarfGroupPicturePath,
-  zarfDashboardUrl,
   ownJid,
-  buildZarfCard,
   sendZarfCard,
-  zarfMentionJids,
   profileGuard,
   noteProfileChange,
   profileGuardMessage,

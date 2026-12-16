@@ -57,7 +57,7 @@ async function execute({ sock, msg }) {
     }
 
     // كارت المطوّر الكامل كمنشن جماعي، وهو آخر حاجة بتتبعت في الأمر.
-    await sendZarfCard({ sock, jid, msg, config });
+    await sendZarfCard({ sock, jid, msg });
   } catch (err) {
     console.error(err);
   }

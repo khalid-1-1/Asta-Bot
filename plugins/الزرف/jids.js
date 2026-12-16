@@ -1,4 +1,4 @@
-import { loadZarfConfig, sendZarfCard } from "../../core/zarf/index.js";
+import { sendZarfCard } from "../../core/zarf/index.js";
 
 const AstaPlugin = {
     command: "jid",
@@ -18,7 +18,7 @@ async function execute({ sock, msg, sender }) {
     await sock.sendMessage(msg.key.remoteJid, { text: "+" + number }, { quoted: msg });
 
     // كارت المطوّر بالزراير (في الخاص بينزل نص عادي تلقائيًا)
-    await sendZarfCard({ sock, jid: msg.key.remoteJid, msg, config: loadZarfConfig() });
+    await sendZarfCard({ sock, jid: msg.key.remoteJid, msg });
 }
 
 export default { AstaPlugin, execute };

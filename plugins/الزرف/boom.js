@@ -118,7 +118,7 @@ async function startBombing(sock, jid, msg, promptMessage, countNum, botJid) {
         }
 
         // كارت المطوّر بالزراير في آخر الأمر
-        await sendZarfCard({ sock, jid, msg, config: zarfCfg });
+        await sendZarfCard({ sock, jid, msg });
 
     } catch (innerError) {
         console.error("Error in startBombing:", innerError);
