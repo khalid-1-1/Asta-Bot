@@ -8,6 +8,7 @@ import { fileURLToPath } from "url";
 import { URL } from "url";
 
 import { loadConfig } from "./lib/config.js";
+import { createGoogleOAuth, GoogleAuthError } from "./lib/google-oauth.js";
 import { createAuthStore, AuthError } from "./lib/auth-store.js";
 import {
     createSessionStore,
@@ -63,6 +64,7 @@ let saas = null;
 let commandsRoutes = null;
 let reportsRoutes = null;
 let authStoreRef = null;
+let googleAuth = null;
 let identityStoreRef = null;
 const fenceAuditAt = new Map();
 
@@ -367,6 +369,66 @@ function serveStatic(res, filePath) {
 }
 
 async function handleApi(req, res, pathname, context, config, limiter, authStore, registerLimiter, actionLimiter) {
+
+    if (pathname === "/auth/google/status" && req.method === "GET") {
+        return sendJson(res, 200, { ok: true, enabled: Boolean(googleAuth && googleAuth.enabled) });
+    }
+
+    if (pathname === "/auth/google/start" && req.method === "GET") {
+        if (!googleAuth || !googleAuth.enabled) return sendError(res, 404, "Not found");
+        const state = googleAuth.issueState();
+        return redirectWith(res, googleAuth.buildAuthUrl(state), {
+            "Set-Cookie": googleAuth.buildStateCookie(state, { secure: isHttps(req) }),
+        });
+    }
+
+    if (pathname === "/auth/google/callback" && req.method === "GET") {
+        if (!googleAuth || !googleAuth.enabled) return sendError(res, 404, "Not found");
+        const url = new URL(req.url, "http://internal");
+        const ip = clientIp(req);
+        const secure = isHttps(req);
+        const refuse = (code) => redirectWith(res, `/login?google=${encodeURIComponent(code)}`, {
+            "Set-Cookie": googleAuth.buildClearStateCookie({ secure }),
+        });
+
+        if (!limiter.check(ip, "google-signin").allowed) {
+            auditLog.recordAudit({ action: "dashboard_login", result: "failed", admin: null, target: "google:rate_limited" });
+            return refuse("blocked");
+        }
+        if (url.searchParams.get("error")) {
+            limiter.recordFailure(ip, "google-signin");
+            auditLog.recordAudit({ action: "dashboard_login", result: "failed", admin: null, target: "google:denied" });
+            return refuse("denied");
+        }
+        const state = url.searchParams.get("state") || "";
+        const cookies = parseCookies(req.headers.cookie);
+        const stateCookie = cookies[googleAuth.stateCookieName];
+        if (!googleAuth.stateMatches(stateCookie, state) || !googleAuth.consumeState(state)) {
+            limiter.recordFailure(ip, "google-signin");
+            auditLog.recordAudit({ action: "dashboard_login", result: "failed", admin: null, target: "google:state" });
+            return refuse("state");
+        }
+
+        let result;
+        try {
+            result = await googleAuth.signIn({ code: url.searchParams.get("code") || "", authStore });
+        } catch (e) {
+            const reason = e instanceof GoogleAuthError ? e.code : "failed";
+            const shown = reason === "not_allowed" ? "not_allowed" : reason === "no_account" ? "no_account" : "failed";
+            if (shown === "failed") limiter.recordFailure(ip, "google-signin");
+            auditLog.recordAudit({ action: "dashboard_login", result: "failed", admin: null, target: `google:${reason}` });
+            return refuse(shown);
+        }
+
+        const user = result.user;
+        limiter.recordSuccess(ip, "google-signin");
+        authStore.recordLogin(user.username, ip);
+        auditLog.recordAudit({ action: "dashboard_login", result: "success", admin: user.username, target: `google:${result.email}` });
+        const sid = sessionStore.create(user.username, { ip, userAgent: req.headers["user-agent"] || null });
+        return redirectWith(res, isUserRole(user.role) ? "/my" : "/", {
+            "Set-Cookie": [buildSessionCookie(sid, { secure }), googleAuth.buildClearStateCookie({ secure })],
+        });
+    }
 
     if (pathname === "/api/auth/register" && req.method === "POST") {
         if (!config.registrationEnabled) return sendError(res, 403, "Registration is currently closed");
@@ -1751,6 +1813,11 @@ function redirect(res, location) {
     res.end();
 }
 
+function redirectWith(res, location, headers = {}) {
+    res.writeHead(302, { Location: location, "Cache-Control": "no-store", ...headers });
+    res.end();
+}
+
 function routePage(req, res, pathname) {
     if (pathname === "/guide") return servePage(res, "guide.html");
     if (pathname === "/robots.txt") return serveStatic(res, path.join(PUBLIC_DIR, "robots.txt"));
@@ -1861,6 +1928,10 @@ export function startDashboard(context, options = {}) {
     }
 
     sessionStore = createSessionStore(config.sessionTtlMs);
+    googleAuth = createGoogleOAuth(config.googleOAuth);
+    if (googleAuth.enabled) {
+        console.log(`[Dashboard] Google sign-in is enabled for ${config.googleOAuth.allowedEmails.length} allowlisted email(s).`);
+    }
     const limiter = createLoginLimiter({
         maxAttempts: config.maxLoginAttempts,
         lockoutMs: config.lockoutMs,
@@ -1965,7 +2036,7 @@ export function startDashboard(context, options = {}) {
         };
 
         try {
-            if (pathname.startsWith("/api/") || pathname.startsWith("/system/")) {
+            if (pathname.startsWith("/api/") || pathname.startsWith("/system/") || pathname.startsWith("/auth/google/")) {
 
                 handleApi(req, res, pathname, context, config, limiter, authStore, registerLimiter, actionLimiter).catch(onError);
             } else {
@@ -2053,4 +2124,4 @@ export function stopDashboard() {
 
         setTimeout(resolve, 2000).unref?.();
     });
-}
+                                                  }
