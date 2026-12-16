@@ -11,8 +11,8 @@
  *     مبيضيّعش الباقي؛
  *   - اللي اتشال: المنشن المستقلة، وجهة الاتصال، وكل ميديا (حفظ/إرسال صورة
  *     وفويس وصوت وفيديو)؛
- *   - كارت المطوّر: نصه الكامل من finalMessage زي ما هو، من غير أي زراير،
- *     وبيتنزل كمنشن جماعي لكل أعضاء الجروب؛
+ *   - كارت المطوّر: نفس كارت أمر «المطور» بالظبط (core/developers) - بيانات
+ *     المطورين بالمنشن وزراير اللوحة والموقع، من غير أي منشن لأعضاء الجروب؛
  *   - صورة الجروب: بتاخد صورة البوت نفسها؛
  *   - حاجز البروفايل وأوامر بروفايل البوت (صورة/اسم/بايو)؛
  *   - «اعدادات زرف» للمطور بس.
@@ -53,7 +53,6 @@ await test('الافتراضي: الكارت واسم الجروب ووصفه ش
     assert.strictEqual(cfg.group.status, 'on');
     assert.strictEqual(cfg.group.descStatus, 'on');
     assert.strictEqual(cfg.media.status, 'off');
-    assert.match(cfg.finalMessage.text, /astabot\.indevs\.in/);
     assert.strictEqual(cfg.profile.minMinutesBetween, 10);
 });
 
@@ -79,12 +78,12 @@ await test('المنشن المستقلة وجهة الاتصال وكل الم�
 await test('تعديل مفتاح واحد بيتحفظ على الديسك ومبيضيّعش باقي الإعدادات', async () => {
     resetZarf();
     zarf.setZarfValue('group.status', 'off');
-    zarf.setZarfValue('finalMessage.text', 'نص كارت جديد');
+    zarf.setZarfValue('group.newSubject', 'نص كارت جديد');
     const saved = JSON.parse(fs.readFileSync(zarf.zarfConfigPath(), 'utf8'));
     assert.strictEqual(saved.group.status, 'off');
     assert.strictEqual(saved.group.newSubject.length > 0, true, 'اسم الجروب القديم لازم يفضل');
     const cfg = zarf.loadZarfConfig();
-    assert.strictEqual(cfg.finalMessage.text, 'نص كارت جديد');
+    assert.strictEqual(cfg.group.newSubject, 'نص كارت جديد');
     assert.strictEqual(cfg.card.status, 'on');
 });
 
@@ -118,43 +117,68 @@ await test('المساعدة بتعرض المفاتيح الأربعة وأوا
 });
 
 // ---------------------------------------------------------------- الكارت
-await test('كارت المطوّر: نصه الكامل من finalMessage ومن غير أي زراير', async () => {
-    resetZarf();
-    const card = zarf.buildZarfCard({ config: zarf.loadZarfConfig() });
-    assert.match(card.text, /astabot\.indevs\.in/);
-    assert.match(card.text, /khalid-hisham\.vercel\.app/);
-    assert.match(card.text, /𝑏𝑜𝑡/);
-    assert.doesNotMatch(card.text, /إعدادات زرف/, 'مفيش زرار إعدادات زرف في الكارت');
-    assert.strictEqual(card.ctas, undefined, 'الكارت مبقاش فيه زراير خالص');
+const devcard = await import('../developers/index.js');
+
+// بيانات المطورين بتيجي من مركز المطورين في اللوحة، والاختبار بيحطها في مجلد مؤقت.
+const devDataDir = path.join(scratch, 'dashboard-data');
+fs.mkdirSync(devDataDir, { recursive: true });
+process.env.DASHBOARD_DATA_DIR = devDataDir;
+fs.writeFileSync(path.join(devDataDir, 'developers.json'), JSON.stringify({
+    version: 1,
+    developers: [
+        { name: 'Khalid', alias: 'Kurama', title: 'المطور', whatsapp: '201111111111', links: [{ label: 'Website', url: 'https://khalid-hisham.vercel.app/' }] },
+        { name: 'Omar', alias: 'Dev', title: 'مطور', whatsapp: '201222222222', links: [] },
+    ],
+}));
+
+const cardSock = (sent) => ({
+    user: { id: '201000000000:12@s.whatsapp.net' },
+    groupMetadata: async () => ({ participants: [{ id: '111@s.whatsapp.net' }, { id: '222@s.whatsapp.net' }, { id: '333@s.whatsapp.net' }] }),
+    sendMessage: async (jid, content) => { sent.push(content); return { key: { id: 'm1' } }; },
 });
 
-await test('الكارت بينزل كمنشن جماعي: كل أعضاء الجروب في المنشن ومن غير أي سطر زيادة', async () => {
+await test('كارت الزرف = كارت أمر «المطور» بالظبط: نفس النص ونفس المنشن ونفس الزراير', async () => {
     resetZarf();
     const sent = [];
-    const sock = {
-        user: { id: '201000000000:12@s.whatsapp.net' },
-        groupMetadata: async () => ({ participants: [{ id: '111@s.whatsapp.net' }, { id: '222@s.whatsapp.net' }] }),
-        sendMessage: async (jid, content) => { sent.push(content); return { key: { id: 'm1' } }; },
-    };
-    const ok = await zarf.sendZarfCard({ sock, jid: '1203630@g.us', msg: { key: { remoteJid: '1203630@g.us' } }, config: zarf.loadZarfConfig() });
+    const ok = await zarf.sendZarfCard({ sock: cardSock(sent), jid: '1203630@g.us', msg: { key: { remoteJid: '1203630@g.us' } } });
     assert.strictEqual(ok, true);
     assert.strictEqual(sent.length, 1, 'رسالة واحدة بس: الكارت نفسه');
-    assert.match(sent[0].text, /astabot\.indevs\.in/);
-    assert.deepStrictEqual(sent[0].mentions, ['111@s.whatsapp.net', '222@s.whatsapp.net']);
-    assert.strictEqual(sent[0].text.includes('@111'), false, 'المنشن مش بيضيف سطور على الكارت');
+
+    const expected = devcard.buildDeveloperCard();
+    assert.strictEqual(sent[0].text, devcard.cardAsText(expected), 'نفس الباني، مش نسخة من النص');
+    assert.deepStrictEqual(sent[0].mentions, expected.mentions);
+
+    assert.match(sent[0].text, /مطورين البوت/);
+    assert.match(sent[0].text, /@201111111111/);
+    assert.match(sent[0].text, /@201222222222/);
+    assert.match(sent[0].text, /https:\/\/astabot\.indevs\.in/);
+    assert.match(sent[0].text, /https:\/\/khalid-hisham\.vercel\.app/);
+    assert.match(sent[0].text, /قناة البوت/);
 });
 
-await test('الشات الخاص: الكارت بينزل من غير منشن', async () => {
+await test('المنشن للمطورين بس: أعضاء الجروب مش بيتعملهم منشن', async () => {
     resetZarf();
     const sent = [];
-    const sock = {
-        user: { id: '201000000000:12@s.whatsapp.net' },
-        groupMetadata: async () => { throw new Error('not a group'); },
-        sendMessage: async (jid, content) => { sent.push(content); return { key: { id: 'm1' } }; },
-    };
-    const ok = await zarf.sendZarfCard({ sock, jid: '201000000000@s.whatsapp.net', config: zarf.loadZarfConfig() });
+    await zarf.sendZarfCard({ sock: cardSock(sent), jid: '1203630@g.us', msg: { key: { remoteJid: '1203630@g.us' } } });
+    assert.deepStrictEqual(sent[0].mentions, ['201111111111@s.whatsapp.net', '201222222222@s.whatsapp.net']);
+    assert.strictEqual(sent[0].text.includes('@111'), false);
+});
+
+await test('الشات الخاص: الكارت بينزل نص + لينكات (نفس النص بالظبط)', async () => {
+    resetZarf();
+    const sent = [];
+    const ok = await zarf.sendZarfCard({ sock: cardSock(sent), jid: '201000000000@s.whatsapp.net', msg: { key: { remoteJid: '201000000000@s.whatsapp.net' } } });
     assert.strictEqual(ok, true);
-    assert.deepStrictEqual(sent[0].mentions, []);
+    const expected = devcard.buildDeveloperCard();
+    assert.strictEqual(sent[0].text, devcard.cardAsText(expected));
+    assert.match(sent[0].text, /لوحة التحكم: https:\/\/astabot\.indevs\.in/);
+});
+
+await test('الكارت القديم اتشال من الزرف: مفيش نص قديم ولا منشن جماعي ولا باني تاني', async () => {
+    const src = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+    for (const gone of ['CARD_TEXT', 'finalMessage', 'zarfMentionJids', 'buildZarfCard']) {
+        assert.strictEqual(src.includes(gone), false, `«${gone}» لسه في core/zarf/index.js`);
+    }
 });
 
 await test('ميزة المنشن المستقلة اتشالت من الأوامر', async () => {
@@ -178,8 +202,7 @@ await test('كارت المطوّر مقفول: مفيش أي رسالة بتت�
     resetZarf();
     zarf.setZarfValue('card.status', 'off');
     const sent = [];
-    const sock = { user: { id: '201000000000@s.whatsapp.net' }, sendMessage: async (j, c) => { sent.push(c); } };
-    const ok = await zarf.sendZarfCard({ sock, jid: '201000000000@s.whatsapp.net', config: zarf.loadZarfConfig() });
+    const ok = await zarf.sendZarfCard({ sock: cardSock(sent), jid: '201000000000@s.whatsapp.net' });
     assert.strictEqual(ok, false);
     assert.strictEqual(sent.length, 0);
 });
@@ -287,12 +310,11 @@ await test('اعدادات زرف: صورة الجروب واسمها ووصفه
     }
 });
 
-await test('اعدادات زرف: تعديل نص الكارت بيحفظ النص كامل', async () => {
+await test('اعدادات زرف: تعديل نص الكارت القديم بقى أمر فرعي غير معروف', async () => {
     resetZarf();
-    const dev = harness({ isHardcodedOwner: true, text: '.اعدادات زرف رسالة كلام طويل فيه مسافات' });
-    await run(['زرف', 'رسالة', 'كلام', 'طويل', 'فيه', 'مسافات'], dev);
-    assert.match(dev.last(), /اتحفظ/);
-    assert.strictEqual(zarf.loadZarfConfig().finalMessage.text, 'كلام طويل فيه مسافات');
+    const dev = harness({ isHardcodedOwner: true, text: '.اعدادات زرف رسالة كلام' });
+    await run(['زرف', 'رسالة', 'كلام'], dev);
+    assert.match(dev.last(), /أمر فرعي غير معروف/);
 });
 
 await test('اعدادات زرف: مفتاح مش معروف بترجع المساعدة من غير ما تغيّر حاجة', async () => {
