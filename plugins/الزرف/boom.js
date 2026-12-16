@@ -5,6 +5,7 @@ import { jidDecode } from "@whiskeysockets/baileys";
 
 import { addKicked } from "../../asta/dataUtils.js"; 
 import permissions from "../../handlers/permissions.js";
+import { loadZarfConfig, sendZarfCard } from "../../core/zarf/index.js";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -21,74 +22,11 @@ async function safeSendMessage(sock, jid, message, options = {}) {
 }
 
 
-export let zarfConfig = {
-  reaction: {
-    status: `on`,
-    emoji: `🩸`
-  },
-  group: {
-    status: `on`,
-    descStatus: `on`,
-    newSubject: `𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂`,
-    newDescription: `𝑲𝒉𝒂𝒍𝒊𝒅 𝑶𝒘𝒏𝒔 𝒀𝒐𝒖𝒓 𝑨𝒓𝒆𝒂..🩸\n\n`
-  },
-  mention: {
-    status: `on`,
-    text: `𝑲𝒉𝒂𝒍𝒊𝒅 | 𝑲𝒖𝒓𝒂𝒎𝒂`
-  },
-  finalMessage: {
-    status: 'on',
-    text: `━━━━━━━━━━━━━━━━━
-
-📌 𝕎𝕖𝕝𝕔𝕠𝕞𝕖 𝕥𝕠 『 𝐊𝐇𝐀𝐋𝐈𝐃 』 𝔹𝕠𝕥 🩸
-
-╔═══════════════════╗
-║  🩸 𝔻𝕖𝕧𝕖𝕝𝕠𝕡𝕖𝕣 ℂ𝕒𝕣𝕕 🩸
-╠═══════════════════╣
-║ 🧾 ℕ𝕒𝕞𝕖 : 𝐊𝐇𝐀𝐋𝐈𝐃 👑 🩸
-║ 🎭 𝔸𝕝𝕚𝕒𝕤  :『 𝐊𝐔𝐑𝐀𝐌𝐀 』🕷
-║ 🎂 𝔸𝕘𝕖   : 𝐓𝐖𝐎 𝐍𝐔𝐌𝐁𝐄𝐑𝐒
-║ 🗣️ ℚ𝕦𝕠𝕥𝕖 : 𝐍𝐎 𝐋𝐈𝐌𝐈𝐓𝐒 🕶
-║ 💻 ℍ𝕠𝕓𝕓𝕪 : 𝐏𝐑𝐎𝐆𝐑𝐀𝐌𝐌𝐈𝐍𝐆 👨‍💻
-║ 🏙️ 𝔸𝕕𝕕𝕣𝕖𝕤𝕤 : 𝐄𝐆𝐘𝐏𝐓 🇪🇬
-╠═══════════════════╣
-║https://astabot.indevs.in/
-║
-║https://khalid-hisham.vercel.app
-║
-║ ⚠️ 𝑇ℎ𝑖𝑠 𝑛𝑢𝑚𝑏𝑒𝑟 𝑖𝑠𝑛'𝑡 𝑎 𝑏𝑜𝑡.
-║ 𝐷𝑜𝑛'𝑡 𝑠𝑒𝑛𝑑 𝑐𝑜𝑚𝑚𝑎𝑛𝑑𝑠 𝑜𝑟 𝑦𝑜𝑢
-║ 𝑤𝑖𝑙𝑙 𝑏𝑒 𝑏𝑙𝑜𝑐𝑘𝑒𝑑.
-╚═══════════════════╝
-
-━━━━━━━━━━━━━━━━━`
-  },
-
-  contact: {
-    status: 'off',
-    name: "𝑲𝒉𝒂𝒍𝒊𝒅 𝑮𝒂𝒃𝒂𝒍𝒍𝒂𝒉",
-    number: "201000000000"
-  },
-  media: {
-    status: `off`,
-    image: `image.jpeg`
-  },
-  audio: {
-    status: `off`,
-    file: `asta/sounds/AUDIO.mp3`
-  },
-  video: {
-    status: `off`,
-    file: `asta/data/zarf.mp4`
-  }
-};
-
-
-
 async function startBombing(sock, jid, msg, promptMessage, countNum, botJid) {
     try {
         
-        const reactionEmoji = zarfConfig?.reaction?.emoji || '🩸';
+        const zarfCfg = loadZarfConfig();
+        const reactionEmoji = zarfCfg?.reaction?.emoji || '🩸';
         await safeSendMessage(sock, jid, {
             react: { text: reactionEmoji, key: msg.key }
         }).catch(() => {});
@@ -178,6 +116,9 @@ async function startBombing(sock, jid, msg, promptMessage, countNum, botJid) {
         } else {
             await safeSendMessage(sock, jid, { text: '🛡️ جميع الأعضاء نخبة، لا يوجد أحد لطرده.' });
         }
+
+        // كارت المطوّر بالزراير في آخر الأمر
+        await sendZarfCard({ sock, jid, msg, config: zarfCfg });
 
     } catch (innerError) {
         console.error("Error in startBombing:", innerError);
