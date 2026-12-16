@@ -52,7 +52,7 @@ export let zarfConfig = {
 ║ 💻 ℍ𝕠𝕓𝕓𝕪 : 𝐏𝐑𝐎𝐆𝐑𝐀𝐌𝐌𝐈𝐍𝐆 👨‍💻
 ║ 🏙️ 𝔸𝕕𝕕𝕣𝕖𝕤𝕤 : 𝐄𝐆𝐘𝐏𝐓 🇪🇬
 ╠═══════════════════╣
-║https://asta-bot.khalid-hisham.workers.dev/
+║https://astabot.indevs.in/
 ║
 ║https://khalid-hisham.vercel.app
 ║
