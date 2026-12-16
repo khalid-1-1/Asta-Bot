@@ -225,9 +225,10 @@ await test('حاجز البروفايل: أول تغيير بيعدي، اللي
 // ---------------------------------------------------------------- اعدادات زرف
 function harness({ isOwner = true, isHardcodedOwner = false, text = '', level } = {}) {
     const replies = [];
+    const sent = [];
     const sock = {
         user: { id: '201000000000@s.whatsapp.net' },
-        sendMessage: async (jid, content) => { replies.push(content.text ?? content); return { key: { id: 'x' } }; },
+        sendMessage: async (jid, content, options) => { sent.push({ jid, content, options }); replies.push(content.text ?? content); return { key: { id: 'x' } }; },
     };
     const msg = {
         key: { remoteJid: '201000000000@s.whatsapp.net', fromMe: false },
@@ -236,9 +237,20 @@ function harness({ isOwner = true, isHardcodedOwner = false, text = '', level } 
         senderLevel: level ?? (isHardcodedOwner ? 4 : 2),
         message: { conversation: text },
     };
-    return { sock, msg, replies, last: () => replies[replies.length - 1] };
+    return { sock, msg, replies, sent, last: () => replies[replies.length - 1] };
 }
 const run = (args, ctx) => settingsCmd.execute({ sock: ctx.sock, msg: ctx.msg, args, sender: { pn: '201000000000@s.whatsapp.net' } });
+
+await test('اعدادات زرف من غير اختيار: يبعت الملخص والمساعدة بس، من غير كارت أو منشن', async () => {
+    resetZarf();
+    const dev = harness({ isHardcodedOwner: true });
+    await run(['زرف'], dev);
+    assert.strictEqual(dev.sent.length, 1, 'يبعت رسالة واحدة بس');
+    assert.match(dev.last(), /إعدادات الزرف/);
+    assert.match(dev.last(), /المفاتيح \(للمطور فقط\)/);
+    assert.doesNotMatch(dev.last(), /astabot\.indevs\.in|Developer ℂ/);
+    assert.strictEqual(Object.hasOwn(dev.sent[0].content, 'mentions'), false, 'رسالة الملخص من غير منشن');
+});
 
 await test('اعدادات (بدون أوامر): قسم الزرف بيظهر للمطور بس', async () => {
     resetZarf();
