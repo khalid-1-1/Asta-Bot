@@ -1,5 +1,4 @@
 import { getUniqueKicked } from "../../asta/dataUtils.js";
-import { sendZarfCard } from "../../core/zarf/index.js";
 
 const activeListeners = new Map();
 
@@ -96,8 +95,6 @@ async function execute({ sock, msg }) {
             { quoted: msg }
         );
 
-        // كارت المطوّر بالزراير
-        await sendZarfCard({ sock, jid, msg });
 
         // انتظار أمر "تحقق"
         const listenerHandler = async ({ messages }) => {
