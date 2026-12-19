@@ -222,9 +222,10 @@ const MIME = {
     ".png": "image/png",
     ".webp": "image/webp",
     ".ico": "image/x-icon",
+    ".webmanifest": "application/manifest+json; charset=utf-8",
 };
 const CACHEABLE_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".ico"]);
-const REVALIDATE_EXT = new Set([".js", ".css", ".html", ".txt", ".xml"]);
+const REVALIDATE_EXT = new Set([".js", ".css", ".html", ".txt", ".xml", ".webmanifest"]);
 
 let httpServer = null;
 let sessionStore = null;
@@ -1821,6 +1822,7 @@ function routePage(req, res, pathname) {
     if (pathname === "/guide") return servePage(res, "guide.html");
     if (pathname === "/robots.txt") return serveStatic(res, path.join(PUBLIC_DIR, "robots.txt"));
     if (pathname === "/sitemap.xml") return serveStatic(res, path.join(PUBLIC_DIR, "sitemap.xml"));
+    if (pathname === "/favicon.ico") return serveStatic(res, path.join(PUBLIC_DIR, "favicon.ico"));
 
     const pageMap = {
         "/": "index.html",

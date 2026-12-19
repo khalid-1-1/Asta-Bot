@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const PUBLIC_EXT = new Set(['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico', '.woff', '.woff2', '.mp3', '.ogg']);
+const PUBLIC_EXT = new Set(['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico', '.webmanifest', '.woff', '.woff2', '.mp3', '.ogg']);
 const PUBLIC_FILES = new Set(['README.md']);
 
 export function resolvePublicPath(publicDir, urlPath) {
